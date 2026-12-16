@@ -201,7 +201,9 @@
                         <LineBreak/>
                         <Run Text="Ex. : SI Monitoring = 2.1 ALORS Serveur ≥ 3.0   —   SI Build (MonExpérience) ≥ 1.5 ALORS Serveur ≤ 4.2   —   opérateur « * » = toutes les versions."/>
                         <LineBreak/>
-                        <Run Text="L'expérience ne sert que pour le composant Build (vide = toutes les expériences). Les règles non respectées s'affichent en avertissement au Deploy."/>
+                        <Run Text="L'expérience n'est modifiable que pour le composant Build (vide = toutes les expériences). Les règles non respectées s'affichent en avertissement au Deploy."/>
+                        <LineBreak/>
+                        <Run Text="Ordre des versions : 0.3.9 &lt; 0.3.10 &lt; 0.4.0 &lt; 0.4.0-dev1 &lt; 0.4.0f1 &lt; 0.4.0-rc1 &lt; 0.4.1 (un suffixe vient après la version nue)."/>
                     </TextBlock>
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Ajouter une règle" Command="{Binding DataContext.AddRuleCommand, ElementName=Win}"/>
@@ -227,7 +229,8 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox Margin="2" ItemsSource="{Binding DataContext.Settings.Experiences, RelativeSource={RelativeSource AncestorType=Window}}" IsEditable="True" TextSearch.TextPath="Name"
-                                                  DisplayMemberPath="Name" Text="{Binding SourceExperience, UpdateSourceTrigger=PropertyChanged}"/>
+                                                  DisplayMemberPath="Name" Text="{Binding SourceExperience, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding SourceComponent, Converter={StaticResource IsBuild}}" ToolTip="Uniquement pour le composant Build"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -256,7 +259,8 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox Margin="2" ItemsSource="{Binding DataContext.Settings.Experiences, RelativeSource={RelativeSource AncestorType=Window}}" IsEditable="True" TextSearch.TextPath="Name"
-                                                  DisplayMemberPath="Name" Text="{Binding TargetExperience, UpdateSourceTrigger=PropertyChanged}"/>
+                                                  DisplayMemberPath="Name" Text="{Binding TargetExperience, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding TargetComponent, Converter={StaticResource IsBuild}}" ToolTip="Uniquement pour le composant Build"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>

@@ -74,7 +74,9 @@ Exemples de règles :
 - `SI Build (Space) ≥ 1.5 ALORS Serveur ≤ 4.2` (version maximale du serveur pour une expérience)
 - Opérateur `*` côté condition = la règle s'applique à toutes les versions.
 
-Les versions sont comparées numériquement segment par segment (`1.10 > 1.9`, `v2.0 = 2.0`, `1.0.0 > 1.0.0-rc1`).
+Ordre des versions (notation maison) : segments comparés numériquement, et **un suffixe vient après la version nue** :
+`0.3.9 < 0.3.10 < 0.4.0 < 0.4.0-dev1 < 0.4.0f1 < 0.4.0-rc1 < 0.4.1` (suffixes par ordre alphabétique puis numéro ; `v2.0 = 2.0`).
+Dans une règle, l'expérience n'est modifiable que pour le composant Build.
 
 Les paramètres sont enregistrés dans `%AppData%\GestionnaireConfig\settings.json` et les profils dans
 `%AppData%\GestionnaireConfig\Profiles\` (par défaut). **Importer/Exporter** dans la fenêtre des paramètres

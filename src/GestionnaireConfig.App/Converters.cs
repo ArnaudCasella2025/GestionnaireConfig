@@ -53,3 +53,10 @@ public sealed class EnumLabelConverter : IValueConverter
     };
     public object ConvertBack(object value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
+
+/// <summary>True si le composant est Build (l'expérience n'a de sens que pour lui).</summary>
+public sealed class IsBuildConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object? parameter, CultureInfo culture) => value is ComponentKind.Build;
+    public object ConvertBack(object value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
+}

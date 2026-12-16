@@ -75,11 +75,19 @@ public sealed class CompatibilityRule : Observable
     private string _comment = "";
 
     public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
-    public ComponentKind SourceComponent { get => _sourceComponent; set => Set(ref _sourceComponent, value); }
+    public ComponentKind SourceComponent
+    {
+        get => _sourceComponent;
+        set { if (Set(ref _sourceComponent, value) && value != ComponentKind.Build) SourceExperience = ""; }
+    }
     public string SourceExperience { get => _sourceExperience; set => Set(ref _sourceExperience, value ?? ""); }
     public VersionOperator SourceOperator { get => _sourceOperator; set => Set(ref _sourceOperator, value); }
     public string SourceVersion { get => _sourceVersion; set => Set(ref _sourceVersion, value ?? ""); }
-    public ComponentKind TargetComponent { get => _targetComponent; set => Set(ref _targetComponent, value); }
+    public ComponentKind TargetComponent
+    {
+        get => _targetComponent;
+        set { if (Set(ref _targetComponent, value) && value != ComponentKind.Build) TargetExperience = ""; }
+    }
     public string TargetExperience { get => _targetExperience; set => Set(ref _targetExperience, value ?? ""); }
     public VersionOperator TargetOperator { get => _targetOperator; set => Set(ref _targetOperator, value); }
     public string TargetVersion { get => _targetVersion; set => Set(ref _targetVersion, value ?? ""); }

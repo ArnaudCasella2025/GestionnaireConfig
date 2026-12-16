@@ -195,6 +195,13 @@ public static class SmokeTest
         if (ruleCombos.Count < 3) errors.Add("Échec : listes des règles introuvables");
         else
         {
+            // Expérience active seulement pour Build : règle 0 = Monitoring, règle 1 = Build (données d'exemple)
+            var expCombos = ruleCombos.Where(c => c.IsEditable).ToList();
+            Check(expCombos.Count >= 4 && !expCombos[0].IsEnabled && expCombos[2].IsEnabled,
+                "liste Expérience des règles : désactivée hors Build, active pour Build", errors);
+            svm.Settings.CompatibilityRules[1].SourceComponent = ComponentKind.Server; Pump();
+            Check(svm.Settings.CompatibilityRules[1].SourceExperience == "" && !expCombos[2].IsEnabled,
+                "expérience effacée et désactivée quand le composant n'est plus Build", errors);
             ruleCombos[2].SelectedItem = VersionOperator.Less; Pump();
             Check(svm.Settings.CompatibilityRules[0].SourceOperator == VersionOperator.Less,
                 $"opérateur de règle non enregistré (valeur : {svm.Settings.CompatibilityRules[0].SourceOperator})", errors);

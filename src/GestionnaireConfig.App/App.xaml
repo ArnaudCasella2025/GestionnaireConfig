@@ -7,6 +7,7 @@
         <local:StepStatusToBrushConverter x:Key="StatusBrush"/>
         <local:StepStatusToIconConverter x:Key="StatusIcon"/>
         <local:EnumLabelConverter x:Key="EnumLabel"/>
+        <local:IsBuildConverter x:Key="IsBuild"/>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
         <SolidColorBrush x:Key="Accent" Color="#2B5797"/>
