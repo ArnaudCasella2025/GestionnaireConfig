@@ -30,6 +30,24 @@ public sealed class DeployStep : Observable
         Execute = execute;
     }
 
+    /// <summary>Étape qui peut afficher son avancement en direct (texte remplaçant « En cours… »).</summary>
+    public DeployStep(string title, Func<Action<string>, CancellationToken, Task<StepOutcome>> execute)
+    {
+        Title = title;
+        Execute = ct => execute(Report, ct);
+    }
+
+    private long _lastReportTicks;
+
+    /// <summary>Met à jour le message pendant l'exécution (limité à ~5 rafraîchissements par seconde).</summary>
+    public void Report(string message)
+    {
+        var now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastReportTicks) < 200 && !message.StartsWith("Copie 100 %")) return;
+        Interlocked.Exchange(ref _lastReportTicks, now);
+        if (Status == StepStatus.Running) Message = message;
+    }
+
     public string Title { get; }
     public Func<CancellationToken, Task<StepOutcome>>? Execute { get; }
     public StepStatus Status { get => _status; set => Set(ref _status, value); }

@@ -54,6 +54,29 @@ public class FileOperationsTests
     }
 
     [Fact]
+    public void CopyDirectoryContents_ReportsProgress_UpTo100()
+    {
+        using var t = new TempDir();
+        t.File("src/a.txt", new string('a', 3000)); t.File("src/sub/b.bin", new string('b', 5000));
+        var msgs = new List<string>();
+        Assert.Equal(2, FileOperations.CopyDirectoryContents(t.Sub("src"), t.Sub("dst"), default, msgs.Add));
+        Assert.Contains(msgs, m => m.StartsWith("Analyse"));
+        Assert.Equal("Copie 100 % — 2/2 fichier(s)", msgs[^1][..msgs[^1].IndexOf(", ")]);
+        Assert.Equal(new string('b', 5000), File.ReadAllText(t.Sub("dst", "sub", "b.bin")));
+    }
+
+    [Fact]
+    public async Task DeployStep_Report_UpdatesMessageWhileRunning()
+    {
+        var seen = new List<string>();
+        var step = new DeployStep("x", async (report, ct) => { report("Copie 100 % — fini"); seen.Add("ok"); await Task.Yield(); return StepOutcome.Ok("terminé"); });
+        step.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DeployStep.Message)) lock (seen) seen.Add(step.Message); };
+        Assert.True(await step.RunAsync(default));
+        Assert.Contains("Copie 100 % — fini", seen);
+        Assert.Equal("terminé", step.Message);
+    }
+
+    [Fact]
     public void CopyDirectoryContents_RefusesTargetInsideSource()
     {
         using var t = new TempDir();

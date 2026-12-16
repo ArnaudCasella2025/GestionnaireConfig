@@ -23,10 +23,10 @@ public sealed class DeployService
         var all = new (DeployStage Stage, DeployStep Step)[]
         {
             (DeployStage.Venue, new DeployStep($"Venue ({profile.Device})", _ => Task.FromResult(DeployVenue(profile)))),
-            (DeployStage.Configs, new DeployStep("Configs", ct => Task.FromResult(DeployConfigs(profile, ct)))),
-            (DeployStage.Monitoring, new DeployStep("Monitoring", ct => Task.FromResult(DeployApp(ComponentKind.Monitoring, profile.MonitoringVersion, ct)))),
-            (DeployStage.CheckIn, new DeployStep("Check-in", ct => Task.FromResult(DeployApp(ComponentKind.CheckIn, profile.CheckInVersion, ct)))),
-            (DeployStage.Server, new DeployStep("Serveur", ct => Task.FromResult(DeployApp(ComponentKind.Server, profile.ServerVersion, ct)))),
+            (DeployStage.Configs, new DeployStep("Configs", (report, ct) => Task.FromResult(DeployConfigs(profile, ct, report)))),
+            (DeployStage.Monitoring, new DeployStep("Monitoring", (report, ct) => Task.FromResult(DeployApp(ComponentKind.Monitoring, profile.MonitoringVersion, ct, report)))),
+            (DeployStage.CheckIn, new DeployStep("Check-in", (report, ct) => Task.FromResult(DeployApp(ComponentKind.CheckIn, profile.CheckInVersion, ct, report)))),
+            (DeployStage.Server, new DeployStep("Serveur", (report, ct) => Task.FromResult(DeployApp(ComponentKind.Server, profile.ServerVersion, ct, report)))),
         };
         return all.Where(x => stage == DeployStage.All || x.Stage == stage).Select(x => x.Step).ToList();
     }
@@ -40,18 +40,18 @@ public sealed class DeployService
         return StepOutcome.Ok($"Copié vers {dest}");
     }
 
-    public StepOutcome DeployConfigs(Profile p, CancellationToken ct)
+    public StepOutcome DeployConfigs(Profile p, CancellationToken ct, Action<string>? report = null)
     {
         if (string.IsNullOrWhiteSpace(_settings.ConfigRoot))
             throw new InvalidOperationException("Emplacement du dossier de config non configuré dans les paramètres.");
         if (string.IsNullOrWhiteSpace(p.Experience))
             throw new InvalidOperationException("Aucune expérience sélectionnée dans le profil.");
         var target = Path.Combine(_settings.ConfigRoot, ProfileStore.SafeFileName(p.Experience));
-        var n = FileOperations.CopyDirectoryContents(p.ConfigSourceFolder, target, ct);
+        var n = FileOperations.CopyDirectoryContents(p.ConfigSourceFolder, target, ct, report);
         return StepOutcome.Ok($"{n} fichier(s) copié(s) vers {target}");
     }
 
-    public StepOutcome DeployApp(ComponentKind kind, string version, CancellationToken ct)
+    public StepOutcome DeployApp(ComponentKind kind, string version, CancellationToken ct, Action<string>? report = null)
     {
         var comp = _settings.GetComponent(kind)!;
         var v = ResolveAppVersion(kind, version);
@@ -64,8 +64,8 @@ public sealed class DeployService
         if (FileOperations.IsSameOrInside(comp.TargetFolder, v.DriveFolder) || FileOperations.IsSameOrInside(v.DriveFolder, comp.TargetFolder))
             throw new InvalidOperationException("Le dossier cible et le dossier drive se chevauchent.");
 
-        FileOperations.ClearDirectory(comp.TargetFolder);
-        var n = FileOperations.CopyDirectoryContents(v.DriveFolder, comp.TargetFolder, ct);
+        FileOperations.ClearDirectory(comp.TargetFolder, report);
+        var n = FileOperations.CopyDirectoryContents(v.DriveFolder, comp.TargetFolder, ct, report);
         var msg = $"Version {v.Version} : {n} fichier(s) copié(s) vers {comp.TargetFolder}";
         if (!string.IsNullOrWhiteSpace(v.ExeName) && !File.Exists(Path.Combine(comp.TargetFolder, v.ExeName)))
             return StepOutcome.Warn(msg + $" — attention : {v.ExeName} introuvable après copie.");
