@@ -4,6 +4,8 @@ on:
   push:
     branches: ['**']
     tags: ['v*']
+  release:
+    types: [published]
   pull_request:
   workflow_dispatch:
 
@@ -57,10 +59,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: GestionnaireConfig-win-x64
-      - name: Création de la release
+      - name: Ajout de l'exe à la release (créée si besoin)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" GestionnaireConfig.exe
-          --repo "$GITHUB_REPOSITORY" --title "Gestionnaire de configuration $GITHUB_REF_NAME"
-          --notes "Télécharger GestionnaireConfig.exe ci-dessous (Windows 64 bits, aucune installation requise)."
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "Gestionnaire de configuration $GITHUB_REF_NAME" \
+              --notes "Télécharger GestionnaireConfig.exe ci-dessous (Windows 64 bits, aucune installation requise)."
+          gh release upload "$GITHUB_REF_NAME" GestionnaireConfig.exe --clobber --repo "$GITHUB_REPOSITORY"
