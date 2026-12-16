@@ -6,6 +6,8 @@ public static class FileOperations
     public static string CopyFileToFolder(string sourceFile, string targetFolder, string? targetFileName = null)
     {
         if (string.IsNullOrWhiteSpace(sourceFile)) throw new InvalidOperationException("Aucun fichier source défini.");
+        if (Directory.Exists(sourceFile))
+            throw new InvalidOperationException($"Ce chemin est un dossier, pas un fichier : {sourceFile}. Sélectionnez le fichier lui-même (bouton …).");
         if (!File.Exists(sourceFile)) throw new FileNotFoundException($"Fichier source introuvable : {sourceFile}");
         if (string.IsNullOrWhiteSpace(targetFolder)) throw new InvalidOperationException("Dossier cible non configuré.");
         Directory.CreateDirectory(targetFolder);

@@ -24,8 +24,11 @@ public static class RealInputTest
 
     public const string NewRowPath = @"G:\Drive partagés\Lucid Realities\UCA [2026]\04_Build\Monitoring\2.0.3";
 
+    private static List<string>? Info;
+
     public static void Run(MainViewModel vm, SettingsStore store, List<string> errors, List<string> info)
     {
+        Info = info;
         // 1re ouverture : saisie dans une ligne existante + ajout d'une ligne, puis OK
         RunDialog(vm, () => FirstOpening(errors, info), errors);
         var disk = Json.Load<AppSettings>(store.SettingsPath).Monitoring.Versions;
@@ -99,12 +102,22 @@ public static class RealInputTest
     private static async Task ClickOk(SettingsWindow sw, List<string> errors)
     {
         // jusqu'à 3 clics : un clic simulé peut se perdre sur le runner CI (fenêtre pas encore au premier plan)
+        Find<Button>(sw).First(b => (b.Content as string) == "Annuler").Click += (_, _) => Info?.Add("Diagnostic : c'est Annuler qui a reçu le clic");
+        sw.PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Info?.Add("Diagnostic : touche Échap reçue"); };
+        sw.Closed += (_, _) => Info?.Add($"Diagnostic : fenêtre fermée, DialogResult={sw.DialogResult?.ToString() ?? "null"}");
         for (var attempt = 0; attempt < 3 && sw.IsVisible; attempt++)
         {
             sw.Activate();
             SetForegroundWindow(new WindowInteropHelper(sw).Handle);
             await Task.Delay(200);
-            Click(Find<Button>(sw).First(b => (b.Content as string) == "OK"));
+            var ok = Find<Button>(sw).First(b => (b.Content as string) == "OK");
+            var cancel = Find<Button>(sw).First(b => (b.Content as string) == "Annuler");
+            var wa = SystemParameters.WorkArea;
+            var okPt = ok.PointToScreen(new Point(0, 0));
+            var caPt = cancel.PointToScreen(new Point(0, 0));
+            Info?.Add($"Clic OK #{attempt + 1} : zone écran {wa}, fenêtre {sw.Left},{sw.Top} {sw.ActualWidth}x{sw.ActualHeight}, " +
+                      $"OK écran {okPt} {ok.ActualWidth}x{ok.ActualHeight}, Annuler écran {caPt}, DPI {VisualTreeHelper.GetDpi(sw).DpiScaleX}");
+            Click(ok);
             for (var i = 0; i < 20 && sw.IsVisible; i++) await Task.Delay(100);
         }
         if (sw.IsVisible) { errors.Add("Échec : le clic souris sur OK n'a pas fermé la fenêtre"); sw.DialogResult = true; }

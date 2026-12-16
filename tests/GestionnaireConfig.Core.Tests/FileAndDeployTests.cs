@@ -17,6 +17,14 @@ public class FileOperationsTests
     }
 
     [Fact]
+    public void CopyFileToFolder_FolderInsteadOfFile_GivesClearMessage()
+    {
+        using var t = new TempDir();
+        var ex = Assert.Throws<InvalidOperationException>(() => FileOperations.CopyFileToFolder(Directory.CreateDirectory(t.Sub("Venue")).FullName, t.Sub("dest")));
+        Assert.Contains("dossier, pas un fichier", ex.Message);
+    }
+
+    [Fact]
     public void EnsureSafeToClear_AcceptsNormalFolder()
     {
         using var t = new TempDir();
