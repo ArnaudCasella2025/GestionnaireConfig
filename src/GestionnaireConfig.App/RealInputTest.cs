@@ -98,8 +98,15 @@ public static class RealInputTest
 
     private static async Task ClickOk(SettingsWindow sw, List<string> errors)
     {
-        Click(Find<Button>(sw).First(b => (b.Content as string) == "OK"));
-        for (var i = 0; i < 30 && sw.IsVisible; i++) await Task.Delay(100);
+        // jusqu'à 3 clics : un clic simulé peut se perdre sur le runner CI (fenêtre pas encore au premier plan)
+        for (var attempt = 0; attempt < 3 && sw.IsVisible; attempt++)
+        {
+            sw.Activate();
+            SetForegroundWindow(new WindowInteropHelper(sw).Handle);
+            await Task.Delay(200);
+            Click(Find<Button>(sw).First(b => (b.Content as string) == "OK"));
+            for (var i = 0; i < 20 && sw.IsVisible; i++) await Task.Delay(100);
+        }
         if (sw.IsVisible) { errors.Add("Échec : le clic souris sur OK n'a pas fermé la fenêtre"); sw.DialogResult = true; }
     }
 
