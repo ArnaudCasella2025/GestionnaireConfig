@@ -30,6 +30,11 @@ Un profil contient :
 Modifier les champs puis **Enregistrer** (Ctrl+S). Le titre de la fenêtre affiche `*` tant que le profil n'est pas enregistré.
 
 ### Deploy
+La liste déroulante à gauche du bouton **Deploy** choisit ce qui est exécuté : **Tout déployer** (par défaut)
+ou une seule étape (Vérification des compatibilités, Venue, Configs, Monitoring, Check-in, Serveur, Casques),
+pratique pour tester étape par étape. En mode « une étape », aucune confirmation de compatibilité n'est demandée
+et **Launch** ne s'active qu'après un « Tout déployer » réussi.
+
 1. **Vérification des compatibilités** : versions absentes des paramètres + règles de l'onglet *Compatibilité*.
    En cas d'incompatibilité, la liste est affichée et une confirmation est demandée.
 2. **Venue** : le fichier source est copié dans le dossier Venue HTC ou PICO selon le Device
