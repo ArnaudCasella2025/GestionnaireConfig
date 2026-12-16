@@ -136,6 +136,19 @@ public static class SmokeTest
             foreach (var win in new Window[] { main, sw })
                 Check(win.Left >= wa.Left - 1 && win.Top >= wa.Top - 1 && win.Left + win.ActualWidth <= wa.Right + 1 && win.Top + win.ActualHeight <= wa.Bottom + 1,
                     $"fenêtre {win.GetType().Name} hors écran ({win.Left:0},{win.Top:0} {win.ActualWidth:0}x{win.ActualHeight:0} ; écran {wa.Width:0}x{wa.Height:0})", errors);
+            // Boutons de la fenêtre Paramètres : visibles et sans chevauchement (OK était recouvert par Annuler sur petit écran)
+            var swButtons = FindAll<Button>(sw).Where(b => b.IsVisible && b.Content is string s && (s == "OK" || s == "Annuler" || s.StartsWith("Importer") || s.StartsWith("Exporter")))
+                .Select(b => (Name: (string)b.Content, Rect: new Rect(b.PointToScreen(new Point(0, 0)), new Size(b.ActualWidth, b.ActualHeight)))).ToList();
+            Check(swButtons.Count == 4, $"4 boutons du bas des paramètres trouvés ({swButtons.Count})", errors);
+            for (var i = 0; i < swButtons.Count; i++)
+            {
+                for (var j = i + 1; j < swButtons.Count; j++)
+                {
+                    var inter = Rect.Intersect(swButtons[i].Rect, swButtons[j].Rect);
+                    Check(inter.IsEmpty || inter.Width < 1, $"boutons « {swButtons[i].Name} » et « {swButtons[j].Name} » ne se chevauchent pas", errors);
+                }
+                Check(swButtons[i].Rect.Right <= wa.Right + 1, $"bouton « {swButtons[i].Name} » visible à l'écran", errors);
+            }
             CheckGridEditing(tabs, svm, errors);
             for (var i = 0; i < tabs.Items.Count; i++)
             {

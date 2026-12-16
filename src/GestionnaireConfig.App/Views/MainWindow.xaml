@@ -115,22 +115,32 @@
                 </GroupBox>
 
                 <!-- Actions -->
-                <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="False">
-                    <ComboBox DockPanel.Dock="Left" Width="230" Margin="0,0,6,0" VerticalContentAlignment="Center" FontSize="14"
+                <!-- Grille : le texte d'info se tronque, jamais les boutons -->
+                <Grid Grid.Row="1" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ComboBox Grid.Column="0" Width="230" Margin="0,0,6,0" VerticalContentAlignment="Center" FontSize="14"
                               ItemsSource="{Binding DeployStages}" DisplayMemberPath="Value" SelectedValuePath="Key"
                               SelectedValue="{Binding SelectedDeployStage}" IsEnabled="{Binding IsIdle}"
                               ToolTip="Étape exécutée par Deploy : tout, ou une seule étape pour tester"/>
-                    <Button DockPanel.Dock="Left" Style="{StaticResource BigButton}" Background="{StaticResource Ok}"
+                    <Button Grid.Column="1" Style="{StaticResource BigButton}" Background="{StaticResource Ok}"
                             Content="▶  Deploy" Command="{Binding DeployCommand}"/>
-                    <Button DockPanel.Dock="Left" Style="{StaticResource BigButton}" Background="{StaticResource Accent}"
+                    <Button Grid.Column="2" Style="{StaticResource BigButton}" Background="{StaticResource Accent}"
                             Content="🚀  Launch" Command="{Binding LaunchCommand}"
                             ToolTip="Disponible une fois ce profil déployé (et enregistré)."/>
-                    <Button DockPanel.Dock="Left" Content="Annuler" Command="{Binding CancelCommand}"
+                    <Button Grid.Column="3" Content="Annuler" Command="{Binding CancelCommand}"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center"/>
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding DeployedInfo}" VerticalAlignment="Center" Foreground="#555" Margin="8,0"/>
-                    <Button DockPanel.Dock="Right" Content="Annuler les modifications" Command="{Binding RevertCommand}" Margin="0" VerticalAlignment="Center"/>
-                    <Button DockPanel.Dock="Right" Content="💾  Enregistrer" Command="{Binding SaveCommand}" VerticalAlignment="Center"/>
-                </DockPanel>
+                    <TextBlock Grid.Column="4" Text="{Binding DeployedInfo}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeployedInfo}" VerticalAlignment="Center" Foreground="#555" Margin="8,0"/>
+                    <Button Grid.Column="6" Content="Annuler les modifications" Command="{Binding RevertCommand}" Margin="0" VerticalAlignment="Center"/>
+                    <Button Grid.Column="5" Content="💾  Enregistrer" Command="{Binding SaveCommand}" VerticalAlignment="Center"/>
+                </Grid>
 
                 <!-- Journal -->
                 <GroupBox Grid.Row="2" Header="Journal" Margin="0" Background="White">

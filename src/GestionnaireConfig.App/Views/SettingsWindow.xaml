@@ -11,15 +11,24 @@
         </DataTemplate>
     </Window.Resources>
     <DockPanel Margin="10">
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
-            <Button DockPanel.Dock="Left" Content="Importer…" Command="{Binding ImportCommand}" ToolTip="Charger des paramètres depuis un fichier"/>
-            <Button DockPanel.Dock="Left" Content="Exporter…" Command="{Binding ExportCommand}" ToolTip="Sauvegarder les paramètres dans un fichier (partage entre PC)"/>
-            <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="#777" Margin="8,0">
+        <!-- Grille : le chemin du fichier (long) est tronqué, jamais les boutons OK / Annuler -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Content="Importer…" Command="{Binding ImportCommand}" ToolTip="Charger des paramètres depuis un fichier"/>
+            <Button Grid.Column="1" Content="Exporter…" Command="{Binding ExportCommand}" ToolTip="Sauvegarder les paramètres dans un fichier (partage entre PC)"/>
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Foreground="#777" Margin="8,0" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding SettingsFilePath, Mode=OneWay}">
                 <Run Text="{Binding VersionLabel, Mode=OneWay}"/> <Run Text="  —  Fichier :"/> <Run Text="{Binding SettingsFilePath, Mode=OneWay}"/>
             </TextBlock>
-            <Button DockPanel.Dock="Right" Content="Annuler" IsCancel="True" Margin="0"/>
-            <Button DockPanel.Dock="Right" Content="OK" IsDefault="True" Click="OnOk"/>
-        </DockPanel>
+            <Button Grid.Column="3" Content="OK" IsDefault="True" Click="OnOk"/>
+            <Button Grid.Column="4" Content="Annuler" IsCancel="True" Margin="0"/>
+        </Grid>
 
         <TabControl DataContext="{Binding Settings}">
             <!-- Général -->
