@@ -23,17 +23,29 @@ jobs:
       - name: Tests unitaires
         run: dotnet test tests/GestionnaireConfig.Core.Tests -c Release
 
+      - name: Numéro de version
+        shell: pwsh
+        run: |
+          # Tag V1.2.3 -> 1.2.3 ; sinon dev-<commit>
+          if ($env:GITHUB_REF -like 'refs/tags/*') { $v = $env:GITHUB_REF_NAME -replace '^[vV]', '' }
+          else { $v = "dev-$($env:GITHUB_SHA.Substring(0,7))" }
+          $n = if ($v -match '^\d+(\.\d+){1,3}') { $Matches[0] } else { '0.0.0' }
+          "APP_VERSION=$v" >> $env:GITHUB_ENV
+          "APP_VERSION_NUM=$n" >> $env:GITHUB_ENV
+          Write-Output "Version : $v ($n)"
+
       - name: Publication (exe unique, autonome)
         run: >
           dotnet publish src/GestionnaireConfig.App -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
-          -p:DebugType=none -o publish
+          -p:DebugType=none "-p:InformationalVersion=${{ env.APP_VERSION }}" "-p:Version=${{ env.APP_VERSION_NUM }}" -o publish
 
       - name: Contrôle de l'interface (smoke test)
         shell: pwsh
         timeout-minutes: 5
         run: |
           $p = Start-Process -FilePath publish/GestionnaireConfig.exe -ArgumentList '--smoke', "$PWD/smoke" -PassThru -Wait
+          if (Test-Path smoke/real-input.log) { Get-Content smoke/real-input.log | ForEach-Object { Write-Output "::notice::$_" } }
           Get-Content smoke/smoke.log | ForEach-Object { if ($_ -ne 'OK') { Write-Output "::error::$_" } else { Write-Output $_ } }
           exit $p.ExitCode
 

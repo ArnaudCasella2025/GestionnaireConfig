@@ -70,7 +70,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsIdle => !IsBusy;
     public bool HasProfile => Current is not null;
-    public string WindowTitle => "Gestionnaire de configuration" + (Current is null ? "" : $" — {Current.Name}{(IsDirty ? " *" : "")}");
+    public string VersionLabel => AppInfo.Label;
+    public string WindowTitle => $"Gestionnaire de configuration {AppInfo.Label}" + (Current is null ? "" : $" — {Current.Name}{(IsDirty ? " *" : "")}");
     public string DeployedInfo => string.IsNullOrEmpty(Settings.LastDeployedProfile)
         ? "Aucun profil déployé." : $"Dernier profil déployé : {Settings.LastDeployedProfile}";
 

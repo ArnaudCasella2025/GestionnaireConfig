@@ -20,6 +20,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public string DefaultProfilesFolder => System.IO.Path.Combine(_store.AppDataFolder, "Profiles");
     public string SettingsFilePath => _store.SettingsPath;
+    public string VersionLabel => AppInfo.Label;
     public ComponentKind[] Components { get; } = Enum.GetValues<ComponentKind>();
     public VersionOperator[] SourceOperators { get; } = Enum.GetValues<VersionOperator>();
     public VersionOperator[] TargetOperators { get; } = Enum.GetValues<VersionOperator>().Where(o => o != VersionOperator.Any).ToArray();

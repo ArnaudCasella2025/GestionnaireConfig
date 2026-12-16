@@ -15,7 +15,7 @@
             <Button DockPanel.Dock="Left" Content="Importer…" Command="{Binding ImportCommand}" ToolTip="Charger des paramètres depuis un fichier"/>
             <Button DockPanel.Dock="Left" Content="Exporter…" Command="{Binding ExportCommand}" ToolTip="Sauvegarder les paramètres dans un fichier (partage entre PC)"/>
             <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="#777" Margin="8,0">
-                <Run Text="Fichier :"/> <Run Text="{Binding SettingsFilePath, Mode=OneWay}"/>
+                <Run Text="{Binding VersionLabel, Mode=OneWay}"/> <Run Text="  —  Fichier :"/> <Run Text="{Binding SettingsFilePath, Mode=OneWay}"/>
             </TextBlock>
             <Button DockPanel.Dock="Right" Content="Annuler" IsCancel="True" Margin="0"/>
             <Button DockPanel.Dock="Right" Content="OK" IsDefault="True" Click="OnOk"/>

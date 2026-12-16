@@ -104,6 +104,13 @@ public static class SmokeTest
             Check(vm.Current.BuildVersion == "", "build réinitialisé quand l'expérience change", errors);
             vm.IsDirty = false;
 
+            // Scénario réel souris/clavier jusqu'à l'enregistrement sur disque
+            vm.IsDirty = false;
+            var info = new List<string>();
+            RealInputTest.Run(vm, store, errors, info);
+            File.WriteAllLines(Path.Combine(outputFolder, "real-input.log"), info);
+            foreach (var line in info) Console.WriteLine(line);
+
             // Paramètres : chaque onglet
             var svm = new SettingsViewModel(Json.Clone(settings), store);
             var sw = new SettingsWindow { DataContext = svm, Owner = main };
