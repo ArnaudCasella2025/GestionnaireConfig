@@ -100,6 +100,7 @@ public static class SmokeTest
             var sw = new SettingsWindow { DataContext = svm, Owner = main };
             sw.Show();
             var tabs = FindChild<TabControl>(sw)!;
+            CheckGridEditing(tabs, svm, errors);
             for (var i = 0; i < tabs.Items.Count; i++)
             {
                 tabs.SelectedIndex = i;
@@ -130,6 +131,64 @@ public static class SmokeTest
             errors.Count == 0 ? ["OK"] : errors);
         try { Directory.Delete(data, true); } catch { }
         return errors.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Régression : les valeurs saisies dans les tableaux (chemins drive, listes déroulantes)
+    /// doivent arriver dans les paramètres et survivre à un changement d'onglet.
+    /// </summary>
+    private static void CheckGridEditing(TabControl tabs, SettingsViewModel svm, List<string> errors)
+    {
+        int Tab(string header) => tabs.Items.Cast<TabItem>().ToList().FindIndex(t => (t.Header as string) == header);
+        var mon = svm.Settings.Monitoring;
+
+        tabs.SelectedIndex = Tab("Monitoring"); Pump();
+        var grid = FindAll<DataGrid>(tabs).FirstOrDefault();
+        var boxes = grid is null ? [] : FindAll<GestionnaireConfig.App.Controls.PathBox>(grid).ToList();
+        if (boxes.Count < 2) { errors.Add($"Échec : PathBox du tableau Monitoring introuvables ({boxes.Count})"); return; }
+
+        // saisie clavier dans la zone de texte
+        FindAll<TextBox>(boxes[0]).First().Text = @"G:\Test\Saisi";
+        // bouton « … » : il affecte directement PathBox.Path
+        boxes[1].Path = @"G:\Test\Parcouru";
+        Pump();
+        Check(mon.Versions[0].DriveFolder == @"G:\Test\Saisi", $"chemin saisi dans le tableau non enregistré (valeur : '{mon.Versions[0].DriveFolder}')", errors);
+        Check(mon.Versions[1].DriveFolder == @"G:\Test\Parcouru", $"chemin choisi via « … » non enregistré (valeur : '{mon.Versions[1].DriveFolder}')", errors);
+
+        tabs.SelectedIndex = Tab("Général"); Pump();
+        tabs.SelectedIndex = Tab("Monitoring"); Pump();
+        Check(mon.Versions[0].DriveFolder == @"G:\Test\Saisi", "chemin perdu après changement d'onglet", errors);
+
+        // liste déroulante « Expérience » du tableau des builds
+        tabs.SelectedIndex = Tab("Builds (APK casques)"); Pump();
+        var combo = FindAll<ComboBox>(tabs).FirstOrDefault();
+        if (combo is null) errors.Add("Échec : liste Expérience des builds introuvable");
+        else
+        {
+            combo.SelectedIndex = 1; Pump();
+            Check(svm.Settings.Builds[0].Experience == "Jungle", $"expérience du build non enregistrée (valeur : '{svm.Settings.Builds[0].Experience}')", errors);
+        }
+
+        // opérateur d'une règle de compatibilité
+        tabs.SelectedIndex = Tab("Compatibilité"); Pump();
+        var ruleCombos = FindAll<ComboBox>(tabs).ToList();
+        if (ruleCombos.Count < 3) errors.Add("Échec : listes des règles introuvables");
+        else
+        {
+            ruleCombos[2].SelectedItem = VersionOperator.Less; Pump();
+            Check(svm.Settings.CompatibilityRules[0].SourceOperator == VersionOperator.Less,
+                $"opérateur de règle non enregistré (valeur : {svm.Settings.CompatibilityRules[0].SourceOperator})", errors);
+        }
+    }
+
+    private static IEnumerable<T> FindAll<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var c = VisualTreeHelper.GetChild(parent, i);
+            if (c is T t) yield return t;
+            foreach (var r in FindAll<T>(c)) yield return r;
+        }
     }
 
     private static void Check(bool condition, string what, List<string> errors)
