@@ -1,0 +1,42 @@
+<UserControl x:Class="GestionnaireConfig.App.Controls.ComponentEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:GestionnaireConfig.App.Controls"
+             x:Name="Root">
+    <!-- DataContext = ComponentSettings -->
+    <DockPanel Margin="10">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{Binding Hint, ElementName=Root}"/>
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource FieldLabel}" Text="Dossier local (cible) :"/>
+            <c:PathBox Grid.Column="1" IsFolder="True" Path="{Binding TargetFolder}"/>
+        </Grid>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Ajouter une version" Click="OnAdd"/>
+            <Button Content="Supprimer" Click="OnRemove"/>
+        </StackPanel>
+        <DataGrid x:Name="VersionsGrid" ItemsSource="{Binding Versions}" AutoGenerateColumns="False" CanUserAddRows="False"
+                  HeadersVisibility="Column" SelectionMode="Single" GridLinesVisibility="Horizontal" RowHeight="30">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Version" Width="120">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><TextBox Text="{Binding Version, UpdateSourceTrigger=PropertyChanged}" Margin="2"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Emplacement sur le drive" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><c:PathBox IsFolder="True" Path="{Binding DriveFolder}" Margin="2"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Nom de l'exécutable" Width="200">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><TextBox Text="{Binding ExeName, UpdateSourceTrigger=PropertyChanged}" Margin="2"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

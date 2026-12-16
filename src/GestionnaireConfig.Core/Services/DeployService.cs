@@ -1,0 +1,130 @@
+using GestionnaireConfig.Core.Models;
+
+namespace GestionnaireConfig.Core.Services;
+
+/// <summary>Construit les étapes de déploiement d'un profil.</summary>
+public sealed class DeployService
+{
+    private readonly AppSettings _settings;
+    private readonly IAdbClient _adb;
+
+    public DeployService(AppSettings settings, IAdbClient adb)
+    {
+        _settings = settings;
+        _adb = adb;
+    }
+
+    /// <summary>Étapes "PC" : Venue, Configs, Monitoring, Check-in, Serveur.</summary>
+    public List<DeployStep> BuildFileSteps(Profile profile) =>
+    [
+        new DeployStep($"Venue ({profile.Device})", _ => Task.FromResult(DeployVenue(profile))),
+        new DeployStep("Configs", ct => Task.FromResult(DeployConfigs(profile, ct))),
+        new DeployStep("Monitoring", ct => Task.FromResult(DeployApp(ComponentKind.Monitoring, profile.MonitoringVersion, ct))),
+        new DeployStep("Check-in", ct => Task.FromResult(DeployApp(ComponentKind.CheckIn, profile.CheckInVersion, ct))),
+        new DeployStep("Serveur", ct => Task.FromResult(DeployApp(ComponentKind.Server, profile.ServerVersion, ct))),
+    ];
+
+    public StepOutcome DeployVenue(Profile p)
+    {
+        var target = _settings.GetVenueTarget(p.Device);
+        if (string.IsNullOrWhiteSpace(target))
+            throw new InvalidOperationException($"Emplacement Venue {p.Device} non configuré dans les paramètres.");
+        var dest = FileOperations.CopyFileToFolder(p.VenueSourceFile, target, _settings.VenueTargetFileName);
+        return StepOutcome.Ok($"Copié vers {dest}");
+    }
+
+    public StepOutcome DeployConfigs(Profile p, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ConfigRoot))
+            throw new InvalidOperationException("Emplacement du dossier de config non configuré dans les paramètres.");
+        if (string.IsNullOrWhiteSpace(p.Experience))
+            throw new InvalidOperationException("Aucune expérience sélectionnée dans le profil.");
+        var target = Path.Combine(_settings.ConfigRoot, ProfileStore.SafeFileName(p.Experience));
+        var n = FileOperations.CopyDirectoryContents(p.ConfigSourceFolder, target, ct);
+        return StepOutcome.Ok($"{n} fichier(s) copié(s) vers {target}");
+    }
+
+    public StepOutcome DeployApp(ComponentKind kind, string version, CancellationToken ct)
+    {
+        var comp = _settings.GetComponent(kind)!;
+        var v = ResolveAppVersion(kind, version);
+        // Vérifications AVANT de vider la cible : on ne détruit rien si la source est absente.
+        if (string.IsNullOrWhiteSpace(v.DriveFolder))
+            throw new InvalidOperationException($"Emplacement drive de la version {v.Version} non configuré.");
+        if (!Directory.Exists(v.DriveFolder))
+            throw new DirectoryNotFoundException($"Dossier drive introuvable : {v.DriveFolder}");
+        FileOperations.EnsureSafeToClear(comp.TargetFolder);
+        if (FileOperations.IsSameOrInside(comp.TargetFolder, v.DriveFolder) || FileOperations.IsSameOrInside(v.DriveFolder, comp.TargetFolder))
+            throw new InvalidOperationException("Le dossier cible et le dossier drive se chevauchent.");
+
+        FileOperations.ClearDirectory(comp.TargetFolder);
+        var n = FileOperations.CopyDirectoryContents(v.DriveFolder, comp.TargetFolder, ct);
+        var msg = $"Version {v.Version} : {n} fichier(s) copié(s) vers {comp.TargetFolder}";
+        if (!string.IsNullOrWhiteSpace(v.ExeName) && !File.Exists(Path.Combine(comp.TargetFolder, v.ExeName)))
+            return StepOutcome.Warn(msg + $" — attention : {v.ExeName} introuvable après copie.");
+        return StepOutcome.Ok(msg);
+    }
+
+    public AppVersion ResolveAppVersion(ComponentKind kind, string version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            throw new InvalidOperationException($"Aucune version de {kind.Label()} sélectionnée dans le profil.");
+        var comp = _settings.GetComponent(kind)!;
+        if (string.IsNullOrWhiteSpace(comp.TargetFolder))
+            throw new InvalidOperationException($"Dossier local de {kind.Label()} non configuré dans les paramètres.");
+        return comp.Find(version)
+               ?? throw new InvalidOperationException($"Version {version} de {kind.Label()} absente des paramètres.");
+    }
+
+    public BuildVersion ResolveBuild(Profile p) =>
+        _settings.FindBuild(p.Experience, p.BuildVersion)
+        ?? throw new InvalidOperationException($"Build {p.BuildVersion} de {p.Experience} absent des paramètres.");
+
+    /// <summary>Lit (ou retourne le package forcé) du build sélectionné.</summary>
+    public string ResolvePackageName(BuildVersion build)
+    {
+        if (!string.IsNullOrWhiteSpace(build.PackageOverride)) return build.PackageOverride.Trim();
+        return ApkReader.ReadPackageName(build.ApkPath);
+    }
+
+    /// <summary>
+    /// Étapes d'installation sur les casques : lecture du package, puis pour chaque casque
+    /// désinstallation de l'ancienne app puis installation de la nouvelle.
+    /// </summary>
+    public List<DeployStep> BuildInstallSteps(Profile profile, IEnumerable<AdbDevice> devices)
+    {
+        string? package = null;
+        string? apk = null;
+        var steps = new List<DeployStep>
+        {
+            new("Lecture du package APK", _ =>
+            {
+                var build = ResolveBuild(profile);
+                if (!File.Exists(build.ApkPath)) throw new FileNotFoundException($"APK introuvable : {build.ApkPath}");
+                apk = build.ApkPath;
+                package = ResolvePackageName(build);
+                return Task.FromResult(StepOutcome.Ok($"{package}  ({Path.GetFileName(apk)})"));
+            })
+        };
+
+        foreach (var d in devices)
+        {
+            var label = string.IsNullOrWhiteSpace(d.Model) ? d.Serial : $"{d.Model} [{d.Serial}]";
+            steps.Add(new DeployStep($"Casque {label} : désinstallation", async ct =>
+            {
+                if (package is null) throw new InvalidOperationException("Package inconnu (étape précédente en erreur).");
+                if (!await _adb.IsPackageInstalledAsync(d.Serial, package, ct))
+                    return StepOutcome.Ok($"{package} n'était pas installé.");
+                await _adb.UninstallAsync(d.Serial, package, ct);
+                return StepOutcome.Ok($"{package} désinstallé.");
+            }));
+            steps.Add(new DeployStep($"Casque {label} : installation", async ct =>
+            {
+                if (apk is null) throw new InvalidOperationException("APK inconnu (étape précédente en erreur).");
+                await _adb.InstallAsync(d.Serial, apk, ct);
+                return StepOutcome.Ok($"{Path.GetFileName(apk)} installé.");
+            }));
+        }
+        return steps;
+    }
+}

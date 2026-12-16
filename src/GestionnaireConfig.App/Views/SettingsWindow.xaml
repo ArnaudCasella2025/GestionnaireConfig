@@ -1,0 +1,271 @@
+<Window x:Class="GestionnaireConfig.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:GestionnaireConfig.App.Controls"
+        x:Name="Win"
+        Title="Paramètres du gestionnaire de configuration" Width="1150" Height="680" MinWidth="800" MinHeight="450"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <DataTemplate x:Key="EnumItem">
+            <TextBlock Text="{Binding Converter={StaticResource EnumLabel}}"/>
+        </DataTemplate>
+    </Window.Resources>
+    <DockPanel Margin="10">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="Importer…" Command="{Binding ImportCommand}" ToolTip="Charger des paramètres depuis un fichier"/>
+            <Button DockPanel.Dock="Left" Content="Exporter…" Command="{Binding ExportCommand}" ToolTip="Sauvegarder les paramètres dans un fichier (partage entre PC)"/>
+            <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="#777" Margin="8,0">
+                <Run Text="Fichier :"/> <Run Text="{Binding SettingsFilePath, Mode=OneWay}"/>
+            </TextBlock>
+            <Button DockPanel.Dock="Right" Content="Annuler" IsCancel="True" Margin="0"/>
+            <Button DockPanel.Dock="Right" Content="OK" IsDefault="True" Click="OnOk"/>
+        </DockPanel>
+
+        <TabControl DataContext="{Binding Settings}">
+            <!-- Général -->
+            <TabItem Header="Général">
+                <Grid Margin="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Chemin de adb.exe"/>
+                    <c:PathBox Grid.Column="1" Margin="0,4" Path="{Binding AdbPath}" Filter="adb.exe|adb.exe|Exécutables (*.exe)|*.exe"/>
+                    <Button Grid.Column="2" Content="Tester" Margin="6,4,0,4"
+                            Command="{Binding DataContext.TestAdbCommand, ElementName=Win}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Hint}"
+                               Text="« adb » seul si adb est dans le PATH. Sinon, chemin complet (ex. C:\platform-tools\adb.exe)."/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Options « adb install »"/>
+                    <TextBox Grid.Row="2" Grid.Column="1" Margin="0,4" Text="{Binding AdbInstallOptions, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="-r : réinstaller, -g : accorder toutes les permissions"/>
+                    <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Dossier des profils"/>
+                    <StackPanel Grid.Row="3" Grid.Column="1">
+                        <c:PathBox Margin="0,4" IsFolder="True" Path="{Binding ProfilesFolder}"/>
+                        <TextBlock Style="{StaticResource Hint}">
+                            <Run Text="Vide = dossier par défaut :"/> <Run Text="{Binding DataContext.DefaultProfilesFolder, ElementName=Win, Mode=OneWay}"/>
+                            <LineBreak/><Run Text="Un dossier partagé (réseau / drive) permet de partager les profils entre plusieurs PC."/>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Venue -->
+            <TabItem Header="Venue">
+                <Grid Margin="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.ColumnSpan="2" Style="{StaticResource Hint}"
+                               Text="Dossier local dans lequel le fichier Venue du profil est copié, selon le Device sélectionné."/>
+                    <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="Dossier Venue HTC"/>
+                    <c:PathBox Grid.Row="1" Grid.Column="1" Margin="0,4" IsFolder="True" Path="{Binding VenueTargetHtc}"/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Dossier Venue PICO"/>
+                    <c:PathBox Grid.Row="2" Grid.Column="1" Margin="0,4" IsFolder="True" Path="{Binding VenueTargetPico}"/>
+                    <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Nom du fichier cible"/>
+                    <TextBox Grid.Row="3" Grid.Column="1" Margin="0,4" Text="{Binding VenueTargetFileName, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Hint}"
+                               Text="Optionnel. Vide = le fichier garde son nom d'origine. Sinon il est renommé (ex. venue.json) et remplace le fichier existant."/>
+                </Grid>
+            </TabItem>
+
+            <!-- Expériences -->
+            <TabItem Header="Expériences">
+                <DockPanel Margin="10">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}"
+                               Text="Liste des expériences (apps casque) proposées dans les profils. Le nom sert aussi de sous-dossier de config."/>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Ajouter" Command="{Binding DataContext.AddExperienceCommand, ElementName=Win}"/>
+                        <Button Content="Supprimer" Command="{Binding DataContext.RemoveExperienceCommand, ElementName=Win}"/>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Experiences}" SelectedItem="{Binding DataContext.SelectedExperience, ElementName=Win}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="30" MaxWidth="600"
+                              HorizontalAlignment="Left">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Nom de l'expérience" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="2"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Configs -->
+            <TabItem Header="Configs">
+                <StackPanel Margin="10">
+                    <TextBlock Style="{StaticResource Hint}"
+                               Text="Le contenu du dossier Configs du profil est copié dans : [dossier ci-dessous]\[Nom de l'expérience]."/>
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Dossier local des configs"/>
+                        <c:PathBox IsFolder="True" Path="{Binding ConfigRoot}"/>
+                    </DockPanel>
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="Monitoring">
+                <c:ComponentEditor DataContext="{Binding Monitoring}"
+                    Hint="Le dossier local est vidé puis rempli avec le contenu du dossier drive de la version choisie dans le profil."/>
+            </TabItem>
+            <TabItem Header="Check-in">
+                <c:ComponentEditor DataContext="{Binding CheckIn}"
+                    Hint="Le dossier local est vidé puis rempli avec le contenu du dossier drive de la version choisie dans le profil."/>
+            </TabItem>
+            <TabItem Header="Serveur">
+                <c:ComponentEditor DataContext="{Binding Server}"
+                    Hint="Le dossier local est vidé puis rempli avec le contenu du dossier drive de la version choisie dans le profil."/>
+            </TabItem>
+
+            <!-- Builds -->
+            <TabItem Header="Builds (APK casques)">
+                <DockPanel Margin="10">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}"
+                               Text="Versions des expériences à installer sur les casques. Le nom du package est lu automatiquement dans l'APK ; « Package forcé » n'est utile que si la lecture échoue."/>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Ajouter un build" Command="{Binding DataContext.AddBuildCommand, ElementName=Win}"/>
+                        <Button Content="Supprimer" Command="{Binding DataContext.RemoveBuildCommand, ElementName=Win}"/>
+                        <Button Content="Lire le package de l'APK" Command="{Binding DataContext.ReadPackageCommand, ElementName=Win}"/>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Builds}" SelectedItem="{Binding DataContext.SelectedBuild, ElementName=Win}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="30">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Expérience" Width="180">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox Margin="2" ItemsSource="{Binding DataContext.Settings.Experiences, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                  DisplayMemberPath="Name" SelectedValuePath="Name" SelectedValue="{Binding Experience}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Version" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Margin="2" Text="{Binding Version, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Emplacement sur le drive" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><c:PathBox Margin="2" IsFolder="True" Path="{Binding DriveFolder}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Nom de l'APK" Width="200">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Margin="2" Text="{Binding ApkName, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Package forcé (optionnel)" Width="190">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Margin="2" Text="{Binding PackageOverride, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Compatibilité -->
+            <TabItem Header="Compatibilité">
+                <DockPanel Margin="10">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}">
+                        <Run Text="Chaque règle se lit : SI [composant] [opérateur] [version] ALORS [composant] doit être [opérateur] [version]."/>
+                        <LineBreak/>
+                        <Run Text="Ex. : SI Monitoring = 2.1 ALORS Serveur ≥ 3.0   —   SI Build (MonExpérience) ≥ 1.5 ALORS Serveur ≤ 4.2   —   opérateur « * » = toutes les versions."/>
+                        <LineBreak/>
+                        <Run Text="L'expérience ne sert que pour le composant Build (vide = toutes les expériences). Les règles non respectées s'affichent en avertissement au Deploy."/>
+                    </TextBlock>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Ajouter une règle" Command="{Binding DataContext.AddRuleCommand, ElementName=Win}"/>
+                        <Button Content="Supprimer" Command="{Binding DataContext.RemoveRuleCommand, ElementName=Win}"/>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding CompatibilityRules}" SelectedItem="{Binding DataContext.SelectedRule, ElementName=Win}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="30">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Actif" Width="45">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><CheckBox IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="SI composant" Width="110">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox Margin="2" ItemsSource="{Binding DataContext.Components, RelativeSource={RelativeSource AncestorType=Window}}" ItemTemplate="{StaticResource EnumItem}"
+                                                  SelectedItem="{Binding SourceComponent}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Expérience" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox Margin="2" ItemsSource="{Binding DataContext.Settings.Experiences, RelativeSource={RelativeSource AncestorType=Window}}" IsEditable="True" TextSearch.TextPath="Name"
+                                                  DisplayMemberPath="Name" Text="{Binding SourceExperience, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Op." Width="55">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox Margin="2" ItemsSource="{Binding DataContext.SourceOperators, RelativeSource={RelativeSource AncestorType=Window}}" ItemTemplate="{StaticResource EnumItem}"
+                                                  SelectedItem="{Binding SourceOperator}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Version" Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Margin="2" Text="{Binding SourceVersion, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="ALORS composant" Width="120">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox Margin="2" ItemsSource="{Binding DataContext.Components, RelativeSource={RelativeSource AncestorType=Window}}" ItemTemplate="{StaticResource EnumItem}"
+                                                  SelectedItem="{Binding TargetComponent}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Expérience" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox Margin="2" ItemsSource="{Binding DataContext.Settings.Experiences, RelativeSource={RelativeSource AncestorType=Window}}" IsEditable="True" TextSearch.TextPath="Name"
+                                                  DisplayMemberPath="Name" Text="{Binding TargetExperience, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Op." Width="55">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox Margin="2" ItemsSource="{Binding DataContext.TargetOperators, RelativeSource={RelativeSource AncestorType=Window}}" ItemTemplate="{StaticResource EnumItem}"
+                                                  SelectedItem="{Binding TargetOperator}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Version" Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Margin="2" Text="{Binding TargetVersion, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Commentaire" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Margin="2" Text="{Binding Comment, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

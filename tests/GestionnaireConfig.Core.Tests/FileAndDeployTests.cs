@@ -1,0 +1,197 @@
+using GestionnaireConfig.Core.Models;
+using GestionnaireConfig.Core.Services;
+
+namespace GestionnaireConfig.Core.Tests;
+
+public class FileOperationsTests
+{
+    // Uniquement la vérification (non destructive) : on n'appelle jamais ClearDirectory sur un vrai dossier sensible.
+    [Fact]
+    public void EnsureSafeToClear_RefusesDangerousPaths()
+    {
+        Assert.Throws<InvalidOperationException>(() => FileOperations.EnsureSafeToClear(""));
+        Assert.Throws<InvalidOperationException>(() => FileOperations.EnsureSafeToClear("relative/path"));
+        Assert.Throws<InvalidOperationException>(() => FileOperations.EnsureSafeToClear(Path.GetPathRoot(Path.GetTempPath())!));
+        Assert.Throws<InvalidOperationException>(() =>
+            FileOperations.EnsureSafeToClear(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+    }
+
+    [Fact]
+    public void EnsureSafeToClear_AcceptsNormalFolder()
+    {
+        using var t = new TempDir();
+        FileOperations.EnsureSafeToClear(t.Sub("app"));
+    }
+
+    [Fact]
+    public void ClearDirectory_KeepsFolder_RemovesContent()
+    {
+        using var t = new TempDir();
+        t.File("app/a.txt"); t.File("app/sub/deep/b.txt");
+        FileOperations.ClearDirectory(t.Sub("app"));
+        Assert.True(Directory.Exists(t.Sub("app")));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(t.Sub("app")));
+    }
+
+    [Fact]
+    public void CopyDirectoryContents_Recursive_Overwrites()
+    {
+        using var t = new TempDir();
+        t.File("src/a.txt", "new"); t.File("src/sub/b.txt", "b");
+        t.File("dst/a.txt", "old"); t.File("dst/keep.txt", "k");
+        Assert.Equal(2, FileOperations.CopyDirectoryContents(t.Sub("src"), t.Sub("dst")));
+        Assert.Equal("new", File.ReadAllText(t.Sub("dst", "a.txt")));
+        Assert.Equal("b", File.ReadAllText(t.Sub("dst", "sub", "b.txt")));
+        Assert.True(File.Exists(t.Sub("dst", "keep.txt")));
+    }
+
+    [Fact]
+    public void CopyDirectoryContents_RefusesTargetInsideSource()
+    {
+        using var t = new TempDir();
+        t.File("src/a.txt");
+        Assert.Throws<InvalidOperationException>(() => FileOperations.CopyDirectoryContents(t.Sub("src"), t.Sub("src", "inner")));
+    }
+}
+
+public class DeployServiceTests
+{
+    private sealed class Env : IDisposable
+    {
+        public readonly TempDir T = new();
+        public readonly AppSettings S = new();
+        public readonly Profile P;
+        public readonly FakeAdb Adb = new();
+
+        public Env()
+        {
+            S.VenueTargetHtc = T.Sub("venue-htc");
+            S.VenueTargetPico = T.Sub("venue-pico");
+            S.ConfigRoot = T.Sub("configs");
+            S.Monitoring.TargetFolder = T.Sub("local", "monitoring");
+            S.CheckIn.TargetFolder = T.Sub("local", "checkin");
+            S.Server.TargetFolder = T.Sub("local", "server");
+            T.File("drive/mon/2.1/Monitoring.exe"); T.File("drive/mon/2.1/data/x.dat");
+            T.File("drive/chk/1.0/CheckIn.exe");
+            T.File("drive/srv/3.0/Server.exe");
+            S.Monitoring.Versions.Add(new AppVersion { Version = "2.1", DriveFolder = T.Sub("drive", "mon", "2.1"), ExeName = "Monitoring.exe" });
+            S.CheckIn.Versions.Add(new AppVersion { Version = "1.0", DriveFolder = T.Sub("drive", "chk", "1.0"), ExeName = "CheckIn.exe" });
+            S.Server.Versions.Add(new AppVersion { Version = "3.0", DriveFolder = T.Sub("drive", "srv", "3.0"), ExeName = "Server.exe" });
+            Directory.CreateDirectory(T.Sub("drive", "apk"));
+            AxmlBuilder.WriteApk(T.Sub("drive", "apk", "space-1.5.apk"), "com.studio.space");
+            S.Builds.Add(new BuildVersion { Experience = "Space", Version = "1.5", DriveFolder = T.Sub("drive", "apk"), ApkName = "space-1.5.apk" });
+            T.File("sources/cfg/game.ini", "ini"); T.File("sources/cfg/levels/l1.json", "l1");
+            P = new Profile
+            {
+                Name = "Salle A", Experience = "Space", Device = DeviceType.PICO,
+                VenueSourceFile = T.File("sources/venue-paris.json", "{venue}"),
+                ConfigSourceFolder = T.Sub("sources", "cfg"),
+                MonitoringVersion = "2.1", CheckInVersion = "1.0", ServerVersion = "3.0", BuildVersion = "1.5"
+            };
+        }
+        public void Dispose() => T.Dispose();
+    }
+
+    [Fact]
+    public async Task FileSteps_AllSucceed_AndFilesLandAtTargets()
+    {
+        using var e = new Env();
+        e.T.File("local/monitoring/old-version.dll");
+        var svc = new DeployService(e.S, e.Adb);
+        foreach (var step in svc.BuildFileSteps(e.P))
+            Assert.True(await step.RunAsync(default), $"{step.Title} : {step.Message}");
+
+        Assert.Equal("{venue}", File.ReadAllText(Path.Combine(e.S.VenueTargetPico, "venue-paris.json")));
+        Assert.False(Directory.Exists(e.S.VenueTargetHtc));
+        Assert.True(File.Exists(Path.Combine(e.S.ConfigRoot, "Space", "levels", "l1.json")));
+        Assert.True(File.Exists(Path.Combine(e.S.Monitoring.TargetFolder, "data", "x.dat")));
+        Assert.False(File.Exists(Path.Combine(e.S.Monitoring.TargetFolder, "old-version.dll")));
+        Assert.True(File.Exists(Path.Combine(e.S.Server.TargetFolder, "Server.exe")));
+    }
+
+    [Fact]
+    public void Venue_RenamedAndRoutedByDevice()
+    {
+        using var e = new Env();
+        e.S.VenueTargetFileName = "venue.json";
+        e.P.Device = DeviceType.HTC;
+        new DeployService(e.S, e.Adb).DeployVenue(e.P);
+        Assert.True(File.Exists(Path.Combine(e.S.VenueTargetHtc, "venue.json")));
+    }
+
+    [Fact]
+    public void App_MissingDriveFolder_DoesNotClearTarget()
+    {
+        using var e = new Env();
+        var existing = e.T.File("local/server/precious.cfg");
+        e.S.Server.Versions[0].DriveFolder = e.T.Sub("drive", "does-not-exist");
+        var svc = new DeployService(e.S, e.Adb);
+        Assert.Throws<DirectoryNotFoundException>(() => svc.DeployApp(ComponentKind.Server, "3.0", default));
+        Assert.True(File.Exists(existing));
+    }
+
+    [Fact]
+    public void App_ExeMissingAfterCopy_IsWarning()
+    {
+        using var e = new Env();
+        e.S.CheckIn.Versions[0].ExeName = "Wrong.exe";
+        var r = new DeployService(e.S, e.Adb).DeployApp(ComponentKind.CheckIn, "1.0", default);
+        Assert.Equal(StepStatus.Warning, r.Status);
+    }
+
+    [Fact]
+    public async Task FailedStep_IsReportedAsError()
+    {
+        using var e = new Env();
+        e.S.ConfigRoot = "";
+        var step = new DeployService(e.S, e.Adb).BuildFileSteps(e.P).Single(s => s.Title == "Configs");
+        Assert.False(await step.RunAsync(default));
+        Assert.Equal(StepStatus.Error, step.Status);
+        Assert.Contains("config", step.Message);
+    }
+
+    [Fact]
+    public async Task InstallSteps_UninstallIfPresent_ThenInstall_OnEachHeadset()
+    {
+        using var e = new Env();
+        e.Adb.Installed.Add("A/com.studio.space");
+        var devices = new[] { new AdbDevice("A", "device", "Pico 4", ""), new AdbDevice("B", "device", "Pico 4", "") };
+        var steps = new DeployService(e.S, e.Adb).BuildInstallSteps(e.P, devices);
+        Assert.Equal(5, steps.Count);
+        foreach (var s in steps) Assert.True(await s.RunAsync(default), s.Message);
+        Assert.Equal(["uninstall A com.studio.space", "install A space-1.5.apk", "install B space-1.5.apk"], e.Adb.Log);
+        Assert.Contains("n'était pas installé", steps[3].Message);
+    }
+
+    [Fact]
+    public async Task InstallSteps_InstallFailure_IsRed()
+    {
+        using var e = new Env();
+        e.Adb.FailInstall = true;
+        var steps = new DeployService(e.S, e.Adb).BuildInstallSteps(e.P, [new AdbDevice("A", "device", "", "")]);
+        foreach (var s in steps) await s.RunAsync(default);
+        Assert.Equal(StepStatus.Error, steps[^1].Status);
+        Assert.Contains("INSTALL_FAILED", steps[^1].Message);
+    }
+
+    [Fact]
+    public async Task Launch_StartsServerMonitoringCheckIn()
+    {
+        using var e = new Env();
+        var svc = new DeployService(e.S, e.Adb);
+        foreach (var step in svc.BuildFileSteps(e.P)) await step.RunAsync(default);
+        var launcher = new FakeLauncher();
+        foreach (var step in new LaunchService(e.S, launcher).BuildLaunchSteps(e.P))
+            Assert.True(await step.RunAsync(default), step.Message);
+        Assert.Equal(["Server.exe", "Monitoring.exe", "CheckIn.exe"], launcher.Started.Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Launch_MissingExe_IsError()
+    {
+        using var e = new Env();
+        var step = new LaunchService(e.S, new FakeLauncher()).BuildLaunchSteps(e.P)[0];
+        Assert.False(await step.RunAsync(default));
+        Assert.Contains("introuvable", step.Message);
+    }
+}

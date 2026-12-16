@@ -1,0 +1,96 @@
+# Gestionnaire de configuration
+
+Utilitaire Windows (WPF / .NET 8) pour déployer en un clic un **profil** complet : fichier Venue, configs,
+applications PC (Monitoring, Check-in, Serveur) et build de l'expérience sur les casques VR (HTC / PICO) via ADB.
+
+## Installation
+
+Télécharger `GestionnaireConfig.exe` (artefact **GestionnaireConfig-win-x64** du workflow GitHub Actions
+« Build Windows »). C'est un exécutable unique et autonome : aucune installation de .NET n'est nécessaire.
+
+Prérequis pour l'installation sur casques : **ADB** (Android platform-tools). Indiquer le chemin de `adb.exe`
+dans *Paramètres → Général* (bouton **Tester** pour vérifier).
+
+## Utilisation
+
+### Profils
+Liste à gauche : **Nouveau**, **Dupliquer**, **Supprimer**, **Importer…/Exporter…** (fichier `.json`).
+Un profil contient :
+
+| Champ | Description |
+|---|---|
+| Nom | Nom du profil (= nom du fichier) |
+| Venue | Fichier Venue source |
+| Configs | Dossier source des configs |
+| Expérience | Expérience / app casque (liste définie dans les paramètres) |
+| Device | HTC ou PICO |
+| Monitoring / Check-in / Serveur | Version de chaque application PC |
+| Build (APK) | Version de l'APK de l'expérience sélectionnée (liste filtrée par expérience) |
+
+Modifier les champs puis **Enregistrer** (Ctrl+S). Le titre de la fenêtre affiche `*` tant que le profil n'est pas enregistré.
+
+### Deploy
+1. **Vérification des compatibilités** : versions absentes des paramètres + règles de l'onglet *Compatibilité*.
+   En cas d'incompatibilité, la liste est affichée et une confirmation est demandée.
+2. **Venue** : le fichier source est copié dans le dossier Venue HTC ou PICO selon le Device
+   (renommé si un *nom de fichier cible* est défini).
+3. **Configs** : le contenu du dossier source est copié dans `[dossier de config]\[Nom de l'expérience]`
+   (les fichiers existants sont écrasés ; les autres sont conservés).
+4. **Monitoring, Check-in, Serveur** : le dossier local est **vidé**, puis rempli avec le contenu du dossier drive
+   de la version choisie. Par sécurité, rien n'est supprimé si le dossier drive est introuvable, et les chemins
+   dangereux (racine d'un lecteur, dossiers système/utilisateur) sont refusés.
+5. **Casques** : une fenêtre liste les casques connectés (**Réactualiser**, cases à cocher).
+   - **Installer** : lecture du nom de package dans l'APK, désinstallation de l'app existante si présente,
+     installation du nouvel APK, sur chaque casque sélectionné.
+   - **Skip** : étape ignorée.
+
+Chaque étape s'affiche dans le **Journal** : vert = OK, rouge = erreur, orange = avertissement.
+Une étape en erreur n'arrête pas les suivantes (elles sont indépendantes).
+
+### Launch
+Disponible une fois le profil déployé (au moins la partie PC sans erreur). Lance le **Serveur**, puis le
+**Monitoring** et le **Check-in** depuis leurs dossiers locaux avec le nom d'exécutable de la version choisie.
+Le dernier profil déployé est mémorisé : Launch reste disponible après redémarrage de l'utilitaire.
+
+## Paramètres
+
+| Onglet | Contenu |
+|---|---|
+| Général | Chemin d'ADB, options `adb install` (défaut `-r -g`), dossier des profils (peut être un dossier partagé) |
+| Venue | Dossiers cibles HTC et PICO, nom de fichier cible optionnel |
+| Expériences | Liste des expériences |
+| Configs | Dossier local racine des configs |
+| Monitoring / Check-in / Serveur | Dossier local cible + versions (version, dossier drive, nom de l'exe) |
+| Builds (APK casques) | Versions par expérience (dossier drive, nom de l'APK, package forcé optionnel) |
+| Compatibilité | Règles `SI [composant] [op] [version] ALORS [composant] doit être [op] [version]` |
+
+Exemples de règles :
+- `SI Monitoring = 2.1 ALORS Serveur ≥ 3.0` (version minimale du serveur)
+- `SI Build (Space) ≥ 1.5 ALORS Serveur ≤ 4.2` (version maximale du serveur pour une expérience)
+- Opérateur `*` côté condition = la règle s'applique à toutes les versions.
+
+Les versions sont comparées numériquement segment par segment (`1.10 > 1.9`, `v2.0 = 2.0`, `1.0.0 > 1.0.0-rc1`).
+
+Les paramètres sont enregistrés dans `%AppData%\GestionnaireConfig\settings.json` et les profils dans
+`%AppData%\GestionnaireConfig\Profiles\` (par défaut). **Importer/Exporter** dans la fenêtre des paramètres
+permet de recopier la configuration sur un autre PC. La variable d'environnement `GESTIONNAIRECONFIG_DATA`
+permet de changer ce dossier (installation portable).
+
+## Développement
+
+```
+src/GestionnaireConfig.Core    logique métier (modèles, compatibilité, copies, ADB, lecture APK) — net8.0
+src/GestionnaireConfig.App     interface WPF — net8.0-windows
+tests/GestionnaireConfig.Core.Tests   tests unitaires xUnit
+```
+
+```bash
+dotnet test tests/GestionnaireConfig.Core.Tests
+```
+
+```bash
+dotnet publish src/GestionnaireConfig.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+```
+
+`GestionnaireConfig.exe --smoke <dossier>` ouvre toutes les fenêtres avec des données d'exemple (dans un dossier
+temporaire), vérifie l'absence d'erreurs et enregistre des captures d'écran : c'est le contrôle exécuté en CI.

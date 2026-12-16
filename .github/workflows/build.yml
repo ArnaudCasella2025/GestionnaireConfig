@@ -1,0 +1,45 @@
+name: Build Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Tests unitaires
+        run: dotnet test tests/GestionnaireConfig.Core.Tests -c Release
+
+      - name: Publication (exe unique, autonome)
+        run: >
+          dotnet publish src/GestionnaireConfig.App -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none -o publish
+
+      - name: Contrôle de l'interface (smoke test)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $p = Start-Process -FilePath publish/GestionnaireConfig.exe -ArgumentList '--smoke', "$PWD/smoke" -PassThru -Wait
+          Get-Content smoke/smoke.log | ForEach-Object { if ($_ -ne 'OK') { Write-Output "::error::$_" } else { Write-Output $_ } }
+          exit $p.ExitCode
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GestionnaireConfig-win-x64
+          path: publish/GestionnaireConfig.exe
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-interface
+          path: smoke/

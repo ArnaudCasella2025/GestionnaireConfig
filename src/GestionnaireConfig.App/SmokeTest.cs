@@ -1,0 +1,213 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using GestionnaireConfig.App.ViewModels;
+using GestionnaireConfig.App.Views;
+using GestionnaireConfig.Core.Models;
+using GestionnaireConfig.Core.Services;
+
+namespace GestionnaireConfig.App;
+
+/// <summary>
+/// Contrôle automatique de l'interface : ouvre chaque fenêtre et chaque onglet avec des données
+/// d'exemple, échoue sur toute exception ou erreur de liaison (binding), et enregistre des captures.
+/// N'utilise qu'un dossier de données temporaire : les vrais paramètres ne sont jamais touchés.
+/// </summary>
+public static class SmokeTest
+{
+    public static bool IsRunning { get; private set; }
+
+    private sealed class BindingErrorListener(List<string> errors) : TraceListener
+    {
+        public override void Write(string? message) { }
+        public override void WriteLine(string? message) { if (message is not null) errors.Add("Binding : " + message); }
+    }
+
+    private sealed class DemoAdb : IAdbClient
+    {
+        public Task<IReadOnlyList<AdbDevice>> GetDevicesAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<AdbDevice>>(
+            [
+                new("PA7L10MGF2080123A", "device", "Pico 4", "A8150"),
+                new("PA7L10MGF2080999B", "device", "Pico 4", "A8150"),
+                new("HT85G1A00123", "unauthorized", "", "")
+            ]);
+        public Task<bool> IsPackageInstalledAsync(string s, string p, CancellationToken ct = default) => Task.FromResult(false);
+        public Task UninstallAsync(string s, string p, CancellationToken ct = default) => Task.CompletedTask;
+        public Task InstallAsync(string s, string a, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    public static int Run(string outputFolder)
+    {
+        IsRunning = true;
+        Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var errors = new List<string>();
+        Directory.CreateDirectory(outputFolder);
+        var data = Path.Combine(Path.GetTempPath(), "gc-smoke-" + Guid.NewGuid().ToString("N"));
+        Environment.SetEnvironmentVariable(SettingsStore.DataFolderVariable, data);
+
+        PresentationTraceSources.Refresh();
+        PresentationTraceSources.DataBindingSource.Listeners.Add(new BindingErrorListener(errors));
+        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
+        Application.Current.DispatcherUnhandledException += (_, e) => { errors.Add("Exception : " + e.Exception); e.Handled = true; };
+
+        try
+        {
+            var store = new SettingsStore();
+            var settings = DemoSettings();
+            store.Save(settings);
+            var profile = new Profile
+            {
+                Name = "Salle Paris", Experience = "Space Mission", Device = DeviceType.PICO,
+                VenueSourceFile = @"D:\Venues\paris.json", ConfigSourceFolder = @"D:\Configs\Paris",
+                MonitoringVersion = "2.1.0", CheckInVersion = "1.4", ServerVersion = "3.0.2", BuildVersion = "1.5"
+            };
+            new ProfileStore(store.ResolveProfilesFolder(settings)).Save(profile);
+            new ProfileStore(store.ResolveProfilesFolder(settings)).Save(new Profile { Name = "Salle Lyon", Device = DeviceType.HTC });
+
+            // Fenêtre principale + sélection d'un profil
+            var main = new MainWindow();
+            Application.Current.MainWindow = main;
+            main.Show();
+            var vm = (MainViewModel)main.DataContext;
+            Check(vm.Profiles.Count == 2, "2 profils attendus", errors);
+            vm.SelectedEntry = vm.Profiles.First(p => p.Name == "Salle Paris");
+            Pump();
+            Check(vm.Current?.BuildVersion == "1.5", "le Build du profil doit être conservé au chargement", errors);
+            Check(!vm.IsDirty, "un profil juste chargé ne doit pas être marqué modifié", errors);
+            Check(vm.BuildVersions.SequenceEqual(["1.6", "1.5"]), "builds filtrés par expérience : " + string.Join(",", vm.BuildVersions), errors);
+            vm.Steps.Add(DeployStep.Done("Vérification des compatibilités", StepStatus.Warning, "Monitoring 2.1.0 requiert Serveur ≥ 3.1 (sélectionné : 3.0.2)."));
+            vm.Steps.Add(DeployStep.Done("Venue (PICO)", StepStatus.Success, @"Copié vers C:\Venue\Pico\paris.json"));
+            vm.Steps.Add(DeployStep.Done("Configs", StepStatus.Success, @"12 fichier(s) copié(s) vers C:\Configs\Space Mission"));
+            vm.Steps.Add(DeployStep.Done("Monitoring", StepStatus.Error, @"Dossier drive introuvable : G:\Drive\Monitoring\2.1.0"));
+            vm.Steps.Add(new DeployStep("Check-in") { Status = StepStatus.Running, Message = "En cours…" });
+            Pump();
+            Capture(main, Path.Combine(outputFolder, "01-main.png"));
+
+            // Changement d'expérience : la liste des builds suit
+            vm.Current!.Experience = "Jungle";
+            Pump();
+            Check(vm.BuildVersions.SequenceEqual(["2.0"]), "builds Jungle", errors);
+            Check(vm.Current.BuildVersion == "", "build réinitialisé quand l'expérience change", errors);
+            vm.IsDirty = false;
+
+            // Paramètres : chaque onglet
+            var svm = new SettingsViewModel(Json.Clone(settings), store);
+            var sw = new SettingsWindow { DataContext = svm, Owner = main };
+            sw.Show();
+            var tabs = FindChild<TabControl>(sw)!;
+            for (var i = 0; i < tabs.Items.Count; i++)
+            {
+                tabs.SelectedIndex = i;
+                Pump();
+                var header = ((TabItem)tabs.Items[i]).Header?.ToString() ?? i.ToString();
+                Capture(sw, Path.Combine(outputFolder, $"02-settings-{i}-{Safe(header)}.png"));
+            }
+            sw.Close();
+
+            // Popup casques
+            var hvm = new HeadsetViewModel(new DemoAdb(), profile, settings);
+            var hw = new HeadsetWindow { DataContext = hvm, Owner = main };
+            hw.Show();
+            Pump(); Thread.Sleep(300); Pump();
+            Check(hvm.Devices.Count == 3, "3 casques attendus", errors);
+            Check(hvm.Devices.Count(d => d.IsSelected) == 2, "seuls les casques prêts sont pré-sélectionnés", errors);
+            Check(hvm.InstallCommand.CanExecute(null), "Installer doit être actif", errors);
+            Capture(hw, Path.Combine(outputFolder, "03-headsets.png"));
+            hw.Close();
+            main.Close();
+        }
+        catch (Exception ex)
+        {
+            errors.Add("Exception : " + ex);
+        }
+
+        File.WriteAllLines(Path.Combine(outputFolder, "smoke.log"),
+            errors.Count == 0 ? ["OK"] : errors);
+        try { Directory.Delete(data, true); } catch { }
+        return errors.Count == 0 ? 0 : 1;
+    }
+
+    private static void Check(bool condition, string what, List<string> errors)
+    {
+        if (!condition) errors.Add("Échec : " + what);
+    }
+
+    private static void Pump()
+    {
+        for (var i = 0; i < 3; i++)
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+    }
+
+    private static string Safe(string s) => new(s.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+
+    private static void Capture(Window w, string file)
+    {
+        w.UpdateLayout();
+        var content = (FrameworkElement)w.Content;
+        var width = (int)Math.Ceiling(content.ActualWidth);
+        var height = (int)Math.Ceiling(content.ActualHeight);
+        if (width <= 0 || height <= 0) return;
+        var bmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(w.Background ?? Brushes.White, null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new VisualBrush(content), null, new Rect(0, 0, width, height));
+        }
+        bmp.Render(visual);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(file);
+        enc.Save(fs);
+    }
+
+    private static T? FindChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var c = VisualTreeHelper.GetChild(parent, i);
+            if (c is T t) return t;
+            if (FindChild<T>(c) is { } r) return r;
+        }
+        return null;
+    }
+
+    private static AppSettings DemoSettings()
+    {
+        var s = new AppSettings
+        {
+            AdbPath = @"C:\platform-tools\adb.exe",
+            VenueTargetHtc = @"C:\Venue\Htc", VenueTargetPico = @"C:\Venue\Pico", VenueTargetFileName = "venue.json",
+            ConfigRoot = @"C:\Configs"
+        };
+        s.Experiences.Add(new ExperienceDefinition { Name = "Space Mission" });
+        s.Experiences.Add(new ExperienceDefinition { Name = "Jungle" });
+        s.Monitoring.TargetFolder = @"C:\Apps\Monitoring";
+        s.Monitoring.Versions.Add(new AppVersion { Version = "2.0.0", DriveFolder = @"G:\Drive\Monitoring\2.0.0", ExeName = "Monitoring.exe" });
+        s.Monitoring.Versions.Add(new AppVersion { Version = "2.1.0", DriveFolder = @"G:\Drive\Monitoring\2.1.0", ExeName = "Monitoring.exe" });
+        s.CheckIn.TargetFolder = @"C:\Apps\CheckIn";
+        s.CheckIn.Versions.Add(new AppVersion { Version = "1.4", DriveFolder = @"G:\Drive\CheckIn\1.4", ExeName = "CheckIn.exe" });
+        s.Server.TargetFolder = @"C:\Apps\Server";
+        s.Server.Versions.Add(new AppVersion { Version = "3.0.2", DriveFolder = @"G:\Drive\Server\3.0.2", ExeName = "Server.exe" });
+        s.Server.Versions.Add(new AppVersion { Version = "3.1.0", DriveFolder = @"G:\Drive\Server\3.1.0", ExeName = "Server.exe" });
+        s.Builds.Add(new BuildVersion { Experience = "Space Mission", Version = "1.5", DriveFolder = @"G:\Drive\Builds\Space", ApkName = "space-1.5.apk" });
+        s.Builds.Add(new BuildVersion { Experience = "Space Mission", Version = "1.6", DriveFolder = @"G:\Drive\Builds\Space", ApkName = "space-1.6.apk" });
+        s.Builds.Add(new BuildVersion { Experience = "Jungle", Version = "2.0", DriveFolder = @"G:\Drive\Builds\Jungle", ApkName = "jungle.apk" });
+        s.CompatibilityRules.Add(new CompatibilityRule
+        {
+            SourceComponent = ComponentKind.Monitoring, SourceOperator = VersionOperator.GreaterOrEqual, SourceVersion = "2.1",
+            TargetComponent = ComponentKind.Server, TargetOperator = VersionOperator.GreaterOrEqual, TargetVersion = "3.1", Comment = "Nouveau protocole"
+        });
+        s.CompatibilityRules.Add(new CompatibilityRule
+        {
+            SourceComponent = ComponentKind.Build, SourceExperience = "Jungle", SourceOperator = VersionOperator.Any,
+            TargetComponent = ComponentKind.Server, TargetOperator = VersionOperator.LessOrEqual, TargetVersion = "3.0.2"
+        });
+        return s;
+    }
+}
