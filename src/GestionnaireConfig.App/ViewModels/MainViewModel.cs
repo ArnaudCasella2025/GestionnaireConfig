@@ -82,7 +82,10 @@ public sealed partial class MainViewModel : ObservableObject
         get => _selectedEntry;
         set
         {
-            if (Equals(value, _selectedEntry)) return;
+            // Pendant le rechargement de la liste, la ListBox remet sa sélection à null : ce n'est pas un choix de l'utilisateur.
+            if (_reloadingProfiles) return;
+            // Même entrée : rien à faire, sauf si le formulaire est vide (permet de recharger en recliquant).
+            if (Equals(value, _selectedEntry) && (value is null || Current is not null)) return;
             if (!ConfirmDiscardChanges())
             {
                 // rétablit visuellement l'ancienne sélection
@@ -148,10 +151,17 @@ public sealed partial class MainViewModel : ObservableObject
         return list;
     }
 
+    private bool _reloadingProfiles;
+
     private void ReloadProfiles(string? selectPath = null)
     {
-        Profiles.Clear();
-        foreach (var (path, profile) in _profileStore.LoadAll()) Profiles.Add(new ProfileEntry(path, profile.Name));
+        _reloadingProfiles = true;
+        try
+        {
+            Profiles.Clear();
+            foreach (var (path, profile) in _profileStore.LoadAll()) Profiles.Add(new ProfileEntry(path, profile.Name));
+        }
+        finally { _reloadingProfiles = false; }
         SelectEntrySilently(selectPath);
     }
 
@@ -328,6 +338,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (r == MessageBoxResult.Cancel) return;
             if (r == MessageBoxResult.Yes && !Save()) return;
         }
+        if (Current is null) return;
 
         var profile = Json.Clone(Current);
         var settings = Json.Clone(Settings);

@@ -80,6 +80,22 @@ public static class SmokeTest
             Check(vm.Current?.BuildVersion == "1.5", "le Build du profil doit être conservé au chargement", errors);
             Check(!vm.IsDirty, "un profil juste chargé ne doit pas être marqué modifié", errors);
             Check(vm.BuildVersions.SequenceEqual(["1.6", "1.5"]), "builds filtrés par expérience : " + string.Join(",", vm.BuildVersions), errors);
+            // Régression v1.0.4 : enregistrer ne doit pas vider le formulaire
+            vm.Current!.ServerVersion = "3.1.0";
+            Check(vm.IsDirty, "profil modifié", errors);
+            vm.SaveCommand.Execute(null); Pump();
+            Check(vm.Current is not null, "le formulaire ne doit pas être vidé après Enregistrer", errors);
+            Check(vm.Current?.ServerVersion == "3.1.0" && !vm.IsDirty, "valeurs conservées et profil propre après Enregistrer", errors);
+            Check(vm.SelectedEntry?.Name == "Salle Paris", "profil toujours sélectionné après Enregistrer", errors);
+            vm.Current!.Name = "Salle Paris B";   // renommage + enregistrement
+            vm.SaveCommand.Execute(null); Pump();
+            Check(vm.Current?.Name == "Salle Paris B" && vm.SelectedEntry?.Name == "Salle Paris B" && vm.Profiles.Count == 2,
+                "renommage enregistré, profil toujours affiché", errors);
+            vm.Current!.Name = "Salle Paris";
+            vm.Current.ServerVersion = "3.0.2";
+            vm.SaveCommand.Execute(null); Pump();
+            Check(vm.Current?.BuildVersion == "1.5", "profil complet après plusieurs enregistrements", errors);
+
             vm.Steps.Add(DeployStep.Done("Vérification des compatibilités", StepStatus.Warning, "Monitoring 2.1.0 requiert Serveur ≥ 3.1 (sélectionné : 3.0.2)."));
             vm.Steps.Add(DeployStep.Done("Venue (PICO)", StepStatus.Success, @"Copié vers C:\Venue\Pico\paris.json"));
             vm.Steps.Add(DeployStep.Done("Configs", StepStatus.Success, @"12 fichier(s) copié(s) vers C:\Configs\Space Mission"));
