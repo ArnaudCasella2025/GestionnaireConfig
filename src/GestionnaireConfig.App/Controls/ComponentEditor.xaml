@@ -28,7 +28,7 @@
                 </DataGridTemplateColumn>
                 <DataGridTemplateColumn Header="Emplacement sur le drive" Width="*">
                     <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate><c:PathBox IsFolder="True" Path="{Binding DriveFolder}" Margin="2"/></DataTemplate>
+                        <DataTemplate><c:PathBox IsFolder="True" Path="{Binding DriveFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="2"/></DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTemplateColumn Header="Nom de l'exécutable" Width="200">

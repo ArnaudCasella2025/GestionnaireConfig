@@ -148,7 +148,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox Margin="2" ItemsSource="{Binding DataContext.Settings.Experiences, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                  DisplayMemberPath="Name" SelectedValuePath="Name" SelectedValue="{Binding Experience}"/>
+                                                  DisplayMemberPath="Name" SelectedValuePath="Name" SelectedValue="{Binding Experience, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -159,7 +159,7 @@
                             </DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="Emplacement sur le drive" Width="*">
                                 <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate><c:PathBox Margin="2" IsFolder="True" Path="{Binding DriveFolder}"/></DataTemplate>
+                                    <DataTemplate><c:PathBox Margin="2" IsFolder="True" Path="{Binding DriveFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="Nom de l'APK" Width="200">
@@ -203,7 +203,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox Margin="2" ItemsSource="{Binding DataContext.Components, RelativeSource={RelativeSource AncestorType=Window}}" ItemTemplate="{StaticResource EnumItem}"
-                                                  SelectedItem="{Binding SourceComponent}"/>
+                                                  SelectedItem="{Binding SourceComponent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -219,7 +219,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox Margin="2" ItemsSource="{Binding DataContext.SourceOperators, RelativeSource={RelativeSource AncestorType=Window}}" ItemTemplate="{StaticResource EnumItem}"
-                                                  SelectedItem="{Binding SourceOperator}"/>
+                                                  SelectedItem="{Binding SourceOperator, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -232,7 +232,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox Margin="2" ItemsSource="{Binding DataContext.Components, RelativeSource={RelativeSource AncestorType=Window}}" ItemTemplate="{StaticResource EnumItem}"
-                                                  SelectedItem="{Binding TargetComponent}"/>
+                                                  SelectedItem="{Binding TargetComponent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -248,7 +248,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox Margin="2" ItemsSource="{Binding DataContext.TargetOperators, RelativeSource={RelativeSource AncestorType=Window}}" ItemTemplate="{StaticResource EnumItem}"
-                                                  SelectedItem="{Binding TargetOperator}"/>
+                                                  SelectedItem="{Binding TargetOperator, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
