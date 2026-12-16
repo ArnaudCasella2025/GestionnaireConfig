@@ -203,6 +203,8 @@
                         <LineBreak/>
                         <Run Text="L'expérience n'est modifiable que pour le composant Build (vide = toutes les expériences). Les règles non respectées s'affichent en avertissement au Deploy."/>
                         <LineBreak/>
+                        <Run Text="Paliers : SI Serveur ≥ 0.4.0-dev1 ALORS Monitoring = 2.0.3  +  SI Serveur ≥ 0.4.0 ALORS Monitoring = 2.0.4 → pour un serveur 0.4.0, seul le palier le plus haut s'applique (même composants et même opérateur cible)."/>
+                        <LineBreak/>
                         <Run Text="Ordre des versions : 0.3.9 &lt; 0.3.10 &lt; 0.4.0-dev1 &lt; 0.4.0-rc1 &lt; 0.4.0 &lt; 0.4.0f1 &lt; 0.4.0f2 &lt; 0.4.1  (dev &lt; alpha &lt; beta &lt; rc &lt; release &lt; f = fix)."/>
                     </TextBlock>
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">

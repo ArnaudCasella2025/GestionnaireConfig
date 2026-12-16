@@ -146,4 +146,53 @@ public class CompatibilityCheckerTests
         Assert.Contains(w, x => x.Contains("Check-in") && x.Contains("aucune version"));
         Assert.Contains(w, x => x.Contains("Build") && x.Contains("7.0"));
     }
+
+    // ---- Paliers (cas réel : Serveur ≥ 0.4.0-dev1 → Monitoring 2.0.3 ; Serveur ≥ 0.4.0 → Monitoring 2.0.4) ----
+    private static AppSettings Tiers()
+    {
+        var s = new AppSettings();
+        foreach (var v in new[] { "2.0.3", "2.0.4" }) s.Monitoring.Versions.Add(new AppVersion { Version = v });
+        s.CheckIn.Versions.Add(new AppVersion { Version = "2.0.4" });
+        foreach (var v in new[] { "0.4.0-dev1", "0.4.0-dev2", "0.4.0", "0.4.0f1" }) s.Server.Versions.Add(new AppVersion { Version = v });
+        s.Builds.Add(new BuildVersion { Experience = "Darwin", Version = "0.8.27" });
+        CompatibilityRule R(string from, string mon) => new()
+        {
+            SourceComponent = ComponentKind.Server, SourceOperator = VersionOperator.GreaterOrEqual, SourceVersion = from,
+            TargetComponent = ComponentKind.Monitoring, TargetOperator = VersionOperator.Equal, TargetVersion = mon
+        };
+        s.CompatibilityRules.Add(R("0.4.0", "2.0.4"));
+        s.CompatibilityRules.Add(R("0.4.0-dev1", "2.0.3"));
+        return s;
+    }
+
+    private static Profile TP(string server, string monitoring) => new()
+    {
+        Experience = "Darwin", BuildVersion = "0.8.27", CheckInVersion = "2.0.4", ServerVersion = server, MonitoringVersion = monitoring
+    };
+
+    [Theory]
+    [InlineData("0.4.0", "2.0.4", true)]
+    [InlineData("0.4.0f1", "2.0.4", true)]
+    [InlineData("0.4.0", "2.0.3", false)]
+    [InlineData("0.4.0-dev2", "2.0.3", true)]
+    [InlineData("0.4.0-dev1", "2.0.3", true)]
+    [InlineData("0.4.0-dev2", "2.0.4", false)]
+    public void Tiers_HighestThresholdWins(string server, string monitoring, bool compatible)
+    {
+        var w = CompatibilityChecker.Check(TP(server, monitoring), Tiers());
+        Assert.Equal(compatible, w.Count == 0);
+        if (!compatible) Assert.Single(w);
+    }
+
+    [Fact]
+    public void Tiers_DifferentTargetOperators_BothApply()
+    {
+        // SI Serveur ≥ 0.4.0-dev1 ALORS Monitoring ≥ 2.0.3  et  SI Serveur ≥ 0.4.0 ALORS Monitoring ≤ 2.0.4 : deux contraintes distinctes
+        var s = Tiers();
+        s.CompatibilityRules[0].TargetOperator = VersionOperator.LessOrEqual;
+        s.CompatibilityRules[1].TargetOperator = VersionOperator.GreaterOrEqual;
+        s.Monitoring.Versions.Add(new AppVersion { Version = "2.0.2" });
+        var w = CompatibilityChecker.Check(TP("0.4.0", "2.0.2"), s);
+        Assert.Contains(w, x => x.Contains("≥ 2.0.3"));
+    }
 }

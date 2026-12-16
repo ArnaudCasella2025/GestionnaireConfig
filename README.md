@@ -73,6 +73,10 @@ Exemples de règles :
 - `SI Monitoring = 2.1 ALORS Serveur ≥ 3.0` (version minimale du serveur)
 - `SI Build (Space) ≥ 1.5 ALORS Serveur ≤ 4.2` (version maximale du serveur pour une expérience)
 - Opérateur `*` côté condition = la règle s'applique à toutes les versions.
+- **Paliers** : `SI Serveur ≥ 0.4.0-dev1 ALORS Monitoring = 2.0.3` et `SI Serveur ≥ 0.4.0 ALORS Monitoring = 2.0.4`.
+  Quand plusieurs règles « ≥ » (ou « ≤ ») portent sur les mêmes composants (et expériences) avec le même opérateur
+  cible, seule celle au seuil le plus haut (le plus bas pour « ≤ ») s'applique : un serveur 0.4.0 exige Monitoring 2.0.4,
+  un serveur 0.4.0-dev2 exige 2.0.3. Des opérateurs cibles différents restent cumulés.
 
 Ordre des versions (notation maison) : segments comparés numériquement, puis le qualificatif éventuel :
 `dev` < `alpha`/`a` < `beta`/`b` < `rc` < **release** (version nue) < `f` (fix), puis son numéro.

@@ -25,14 +25,16 @@ public static class CompatibilityChecker
         else if (settings.FindBuild(profile.Experience, profile.BuildVersion) is null)
             warnings.Add($"Build : la version {profile.BuildVersion} de {profile.Experience} n'existe pas dans les paramètres.");
 
-        // 2. Règles de compatibilité
-        foreach (var rule in settings.CompatibilityRules.Where(r => r.Enabled))
-        {
-            if (!Applies(rule.SourceComponent, rule.SourceExperience, profile)) continue;
-            var sourceVersion = profile.GetVersion(rule.SourceComponent);
-            if (string.IsNullOrWhiteSpace(sourceVersion)) continue;
-            if (!VersionComparer.Satisfies(sourceVersion, rule.SourceOperator, rule.SourceVersion)) continue;
+        // 2. Règles de compatibilité : règles dont la condition est vraie, puis paliers
+        var matching = settings.CompatibilityRules.Where(r => r.Enabled)
+            .Where(r => Applies(r.SourceComponent, r.SourceExperience, profile))
+            .Where(r => !string.IsNullOrWhiteSpace(profile.GetVersion(r.SourceComponent)))
+            .Where(r => VersionComparer.Satisfies(profile.GetVersion(r.SourceComponent), r.SourceOperator, r.SourceVersion))
+            .ToList();
 
+        foreach (var rule in KeepMostSpecificTiers(matching))
+        {
+            var sourceVersion = profile.GetVersion(rule.SourceComponent)!;
             if (!Applies(rule.TargetComponent, rule.TargetExperience, profile)) continue;
             var targetVersion = profile.GetVersion(rule.TargetComponent);
             if (string.IsNullOrWhiteSpace(targetVersion)) continue;
@@ -46,6 +48,40 @@ public static class CompatibilityChecker
             warnings.Add(msg);
         }
         return warnings;
+    }
+
+    /// <summary>
+    /// Paliers : parmi des règles « SI X ≥ a ALORS Y op v » et « SI X ≥ b ALORS Y op w » (même composant source
+    /// et expérience, même composant cible et expérience, même opérateur cible), seul le palier le plus haut
+    /// (b si b &gt; a) s'applique. Symétrique pour ≤ / &lt; (le palier le plus bas l'emporte).
+    /// Les règles « = », « ≠ » ou « * » s'appliquent toujours.
+    /// Ex. : Serveur ≥ 0.4.0-dev1 → Monitoring = 2.0.3 et Serveur ≥ 0.4.0 → Monitoring = 2.0.4 :
+    /// pour un serveur 0.4.0, seule la 2e règle compte.
+    /// </summary>
+    public static IEnumerable<CompatibilityRule> KeepMostSpecificTiers(IEnumerable<CompatibilityRule> matching)
+    {
+        static int Direction(VersionOperator op) => op switch
+        {
+            VersionOperator.GreaterOrEqual or VersionOperator.Greater => 1,
+            VersionOperator.LessOrEqual or VersionOperator.Less => -1,
+            _ => 0
+        };
+        static string Norm(string s) => s.Trim().ToLowerInvariant();
+
+        var list = matching.ToList();
+        foreach (var rule in list)
+        {
+            var dir = Direction(rule.SourceOperator);
+            if (dir == 0) { yield return rule; continue; }
+            var superseded = list.Any(other =>
+                !ReferenceEquals(other, rule) &&
+                Direction(other.SourceOperator) == dir &&
+                other.SourceComponent == rule.SourceComponent && Norm(other.SourceExperience) == Norm(rule.SourceExperience) &&
+                other.TargetComponent == rule.TargetComponent && Norm(other.TargetExperience) == Norm(rule.TargetExperience) &&
+                other.TargetOperator == rule.TargetOperator &&
+                dir * VersionComparer.Instance.Compare(other.SourceVersion, rule.SourceVersion) > 0);
+            if (!superseded) yield return rule;
+        }
     }
 
     private static bool Applies(ComponentKind kind, string experience, Profile profile) =>
