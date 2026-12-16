@@ -5,7 +5,11 @@ namespace GestionnaireConfig.App.Views;
 
 public partial class HeadsetWindow : Window
 {
-    public HeadsetWindow() => InitializeComponent();
+    public HeadsetWindow()
+    {
+        InitializeComponent();
+        WindowFit.Attach(this);
+    }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {

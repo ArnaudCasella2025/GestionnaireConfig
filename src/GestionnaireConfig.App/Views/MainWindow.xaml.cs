@@ -6,7 +6,11 @@ namespace GestionnaireConfig.App.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        WindowFit.Attach(this);
+    }
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {

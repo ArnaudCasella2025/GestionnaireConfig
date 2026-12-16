@@ -132,6 +132,10 @@ public static class SmokeTest
             var sw = new SettingsWindow { DataContext = svm, Owner = main };
             sw.Show();
             var tabs = FindChild<TabControl>(sw)!;
+            var wa = SystemParameters.WorkArea;
+            foreach (var win in new Window[] { main, sw })
+                Check(win.Left >= wa.Left - 1 && win.Top >= wa.Top - 1 && win.Left + win.ActualWidth <= wa.Right + 1 && win.Top + win.ActualHeight <= wa.Bottom + 1,
+                    $"fenêtre {win.GetType().Name} hors écran ({win.Left:0},{win.Top:0} {win.ActualWidth:0}x{win.ActualHeight:0} ; écran {wa.Width:0}x{wa.Height:0})", errors);
             CheckGridEditing(tabs, svm, errors);
             for (var i = 0; i < tabs.Items.Count; i++)
             {
