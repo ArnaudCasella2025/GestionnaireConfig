@@ -4,49 +4,72 @@ using GestionnaireConfig.Core.Models;
 namespace GestionnaireConfig.Core.Services;
 
 /// <summary>
-/// Compare des numéros de version selon la notation maison :
-/// <list type="bullet">
-/// <item>segments numériques comparés comme des nombres : 0.3.9 &lt; 0.3.10 &lt; 0.4.0 ;</item>
-/// <item>un suffixe se place APRÈS la version nue : 0.4.0 &lt; 0.4.0-dev1, 0.4.0 &lt; 0.4.0f1 ;</item>
-/// <item>suffixes comparés alphabétiquement puis par leur numéro : dev1 &lt; dev2 &lt; dev10 &lt; f1 &lt; rc1 ;</item>
-/// <item>segments numériques manquants = 0 (1.2 = 1.2.0), préfixe « v » ignoré, casse ignorée.</item>
-/// </list>
+/// Compare des numéros de version selon la convention maison :
+///   0.4.0-dev1 &lt; 0.4.0-alpha1 &lt; 0.4.0-beta1 &lt; 0.4.0-rc1 &lt; 0.4.0 (release) &lt; 0.4.0f1 (fix) &lt; 0.4.1
+/// - partie numérique comparée segment par segment (0.3.10 &gt; 0.3.9, 1.2 == 1.2.0), « v » initial ignoré ;
+/// - suffixe optionnel, avec ou sans séparateur (-, ., _, +) : dev, a/alpha, b/beta, rc (avant la release),
+///   f/fix/hotfix (après la release), suivi d'un numéro optionnel (dev = dev0 &lt; dev1 &lt; dev2…).
 /// </summary>
 public sealed class VersionComparer : IComparer<string?>
 {
     public static readonly VersionComparer Instance = new();
-    private static readonly Regex Token = new(@"\d+|[A-Za-z]+", RegexOptions.Compiled);
+
+    private static readonly Regex Pattern = new(
+        @"^[vV]?(?<num>\d+(?:\.\d+)*)[-._+ ]?(?<kind>[A-Za-z]+)?[-._ ]?(?<n>\d+)?(?<rest>.*)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private const int Release = 50;
+
+    /// <summary>Rang du qualificatif : plus petit = plus ancien.</summary>
+    private static int Rank(string kind) => kind.ToLowerInvariant() switch
+    {
+        "" => Release,
+        "dev" => 10,
+        "a" or "alpha" => 20,
+        "b" or "beta" => 30,
+        "rc" => 40,
+        "f" or "fix" or "hotfix" => 60,
+        _ => 35   // qualificatif inconnu : considéré comme pré-release (avant rc)
+    };
 
     public int Compare(string? x, string? y)
     {
-        var a = Tokens(x);
-        var b = Tokens(y);
-        var n = Math.Max(a.Count, b.Count);
+        var a = Parse(x);
+        var b = Parse(y);
+
+        // Versions non conformes (sans partie numérique) : comparaison texte.
+        if (a is null || b is null)
+        {
+            if (a is null && b is null) return string.Compare(x?.Trim(), y?.Trim(), StringComparison.OrdinalIgnoreCase);
+            return a is null ? -1 : 1;
+        }
+
+        var n = Math.Max(a.Numbers.Length, b.Numbers.Length);
         for (var i = 0; i < n; i++)
         {
-            var ta = i < a.Count ? a[i] : null;
-            var tb = i < b.Count ? b[i] : null;
-            var na = ta is not null && char.IsDigit(ta[0]);
-            var nb = tb is not null && char.IsDigit(tb[0]);
-            int c;
-            if (ta is null) c = nb ? Num(tb!).CompareTo(0) == 0 ? 0 : -1 : -1;   // manquant : = 0 face à un nombre, avant un suffixe
-            else if (tb is null) c = na ? Num(ta).CompareTo(0) == 0 ? 0 : 1 : 1;
-            else if (na && nb) c = Num(ta).CompareTo(Num(tb));
-            else if (na) c = -1;                                                   // 0.4.0.1 avant 0.4.0-dev1
-            else if (nb) c = 1;
-            else c = string.Compare(ta, tb, StringComparison.OrdinalIgnoreCase);
+            var c = (i < a.Numbers.Length ? a.Numbers[i] : 0).CompareTo(i < b.Numbers.Length ? b.Numbers[i] : 0);
             if (c != 0) return c;
         }
-        return 0;
+
+        var r = Rank(a.Kind).CompareTo(Rank(b.Kind));
+        if (r != 0) return r;
+        var k = string.Compare(a.Kind, b.Kind, StringComparison.OrdinalIgnoreCase);   // deux qualificatifs inconnus
+        if (k != 0 && Rank(a.Kind) == 35) return k;
+        var s = a.Number.CompareTo(b.Number);
+        if (s != 0) return s;
+        return string.Compare(a.Rest, b.Rest, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static decimal Num(string s) => decimal.TryParse(s, out var d) ? d : decimal.MaxValue;
+    private sealed record Parsed(long[] Numbers, string Kind, long Number, string Rest);
 
-    private static List<string> Tokens(string? v)
+    private static Parsed? Parse(string? v)
     {
-        v = (v ?? "").Trim();
-        if (v.Length > 1 && (v[0] == 'v' || v[0] == 'V') && char.IsDigit(v[1])) v = v[1..];
-        return Token.Matches(v).Select(m => m.Value).ToList();
+        var m = Pattern.Match((v ?? "").Trim());
+        if (!m.Success) return null;
+        var numbers = m.Groups["num"].Value.Split('.').Select(p => long.TryParse(p, out var x) ? x : 0).ToArray();
+        var kind = m.Groups["kind"].Success ? m.Groups["kind"].Value : "";
+        var number = m.Groups["n"].Success && long.TryParse(m.Groups["n"].Value, out var nn) ? nn : 0;
+        return new Parsed(numbers, kind, number, m.Groups["rest"].Value.Trim());
     }
 
     public static bool Satisfies(string? version, VersionOperator op, string? reference)

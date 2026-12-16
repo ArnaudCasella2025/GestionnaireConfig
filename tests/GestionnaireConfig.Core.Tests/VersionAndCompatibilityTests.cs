@@ -10,18 +10,28 @@ public class VersionComparerTests
     [InlineData("1.2", "1.2.0", 0)]
     [InlineData("v2.0", "2.0", 0)]
     [InlineData("3.0.1", "3.1", -1)]
-    // notation maison : un suffixe vient APRÈS la version nue
+    // Notation maison : dev < alpha < beta < rc < release (version nue) < f (fix)
     [InlineData("0.3.9", "0.3.8", 1)]
     [InlineData("0.3.10", "0.3.9", 1)]
-    [InlineData("0.4.0", "0.4.0-dev1", -1)]
+    [InlineData("0.4.0-dev1", "0.4.0", -1)]
     [InlineData("0.4.0-dev1", "0.4.0-rc1", -1)]
+    [InlineData("0.4.0-rc1", "0.4.0", -1)]
     [InlineData("0.4.0f1", "0.4.0", 1)]
+    [InlineData("0.4.0f1", "0.4.0-rc1", 1)]
+    [InlineData("0.4.0f2", "0.4.0f1", 1)]
+    [InlineData("0.4.0f9", "0.4.1-dev1", -1)]
     [InlineData("0.4.0-dev1", "0.4.0-dev2", -1)]
     [InlineData("0.4.0-dev10", "0.4.0-dev9", 1)]
+    [InlineData("0.4.0-dev", "0.4.0-dev1", -1)]
+    [InlineData("0.4.0-alpha2", "0.4.0-beta1", -1)]
+    [InlineData("0.4.0-beta1", "0.4.0-rc1", -1)]
     [InlineData("0.4.0-rc1", "0.4.1", -1)]
     [InlineData("0.4.0f1", "0.4.1", -1)]
     [InlineData("0.4", "0.4.0", 0)]
     [InlineData("0.4.0-DEV1", "0.4.0-dev1", 0)]
+    [InlineData("0.4.0-f1", "0.4.0f1", 0)]
+    [InlineData("0.4.0.rc1", "0.4.0-rc1", 0)]
+    [InlineData("v0.4.0f1", "0.4.0f1", 0)]
     public void Compare(string a, string b, int expected) =>
         Assert.Equal(expected, Math.Sign(VersionComparer.Instance.Compare(a, b)));
 
@@ -32,6 +42,9 @@ public class VersionComparerTests
     [InlineData("4.3", VersionOperator.LessOrEqual, "4.2", false)]
     [InlineData("1.0", VersionOperator.Any, "", true)]
     [InlineData("1.0", VersionOperator.NotEqual, "1.0.0", false)]
+    [InlineData("0.4.0-dev3", VersionOperator.GreaterOrEqual, "0.4.0", false)]
+    [InlineData("0.4.0f1", VersionOperator.LessOrEqual, "0.4.0", false)]
+    [InlineData("0.4.0f1", VersionOperator.Greater, "0.4.0", true)]
     public void Satisfies(string v, VersionOperator op, string r, bool expected) =>
         Assert.Equal(expected, VersionComparer.Satisfies(v, op, r));
 
@@ -40,15 +53,19 @@ public class VersionComparerTests
     {
         var list = new List<string> { "0.4.0-rc1", "0.4.1", "0.4.0f1", "0.3.9", "0.4.0", "0.4.0-dev1", "0.3.10" };
         list.Sort(VersionComparer.Instance);
-        Assert.Equal(["0.3.9", "0.3.10", "0.4.0", "0.4.0-dev1", "0.4.0f1", "0.4.0-rc1", "0.4.1"], list);
+        Assert.Equal(["0.3.9", "0.3.10", "0.4.0-dev1", "0.4.0-rc1", "0.4.0", "0.4.0f1", "0.4.1"], list);
     }
 
     [Fact]
     public void Rule_MaximumServer_WithSuffixes()
     {
-        // Serveur ≤ 0.4.0 : 0.4.0-dev1 est APRÈS 0.4.0, donc refusé
-        Assert.False(VersionComparer.Satisfies("0.4.0-dev1", VersionOperator.LessOrEqual, "0.4.0"));
-        Assert.True(VersionComparer.Satisfies("0.3.9", VersionOperator.LessOrEqual, "0.4.0"));
+        // Serveur ≤ 0.4.0 : 0.4.0-dev1 et -rc1 sont AVANT 0.4.0 (acceptés), 0.4.0f1 est APRÈS (refusé)
+        Assert.True(VersionComparer.Satisfies("0.4.0-dev1", VersionOperator.LessOrEqual, "0.4.0"));
+        Assert.True(VersionComparer.Satisfies("0.4.0-rc1", VersionOperator.LessOrEqual, "0.4.0"));
+        Assert.False(VersionComparer.Satisfies("0.4.0f1", VersionOperator.LessOrEqual, "0.4.0"));
+        // Serveur ≥ 0.4.0 : un fix l'accepte, une dev non
+        Assert.True(VersionComparer.Satisfies("0.4.0f1", VersionOperator.GreaterOrEqual, "0.4.0"));
+        Assert.False(VersionComparer.Satisfies("0.4.0-dev3", VersionOperator.GreaterOrEqual, "0.4.0"));
     }
 }
 
