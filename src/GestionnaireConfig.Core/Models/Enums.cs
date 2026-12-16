@@ -27,8 +27,34 @@ public enum VersionOperator
     Less
 }
 
+/// <summary>Étape(s) exécutée(s) par le bouton Deploy.</summary>
+public enum DeployStage
+{
+    All,
+    Compatibility,
+    Venue,
+    Configs,
+    Monitoring,
+    CheckIn,
+    Server,
+    Headsets
+}
+
 public static class EnumLabels
 {
+    public static string Label(this DeployStage stage) => stage switch
+    {
+        DeployStage.All => "Tout déployer",
+        DeployStage.Compatibility => "Vérification des compatibilités",
+        DeployStage.Venue => "Venue uniquement",
+        DeployStage.Configs => "Configs uniquement",
+        DeployStage.Monitoring => "Monitoring uniquement",
+        DeployStage.CheckIn => "Check-in uniquement",
+        DeployStage.Server => "Serveur uniquement",
+        DeployStage.Headsets => "Casques (APK) uniquement",
+        _ => stage.ToString()
+    };
+
     public static string Label(this ComponentKind kind) => kind switch
     {
         ComponentKind.Monitoring => "Monitoring",

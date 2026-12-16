@@ -35,6 +35,12 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<DeployStep> Steps { get; } = new();
     public DeviceType[] DeviceTypes { get; } = Enum.GetValues<DeviceType>();
 
+    /// <summary>Choix de l'étape à exécuter par Deploy (pour tester étape par étape).</summary>
+    public IReadOnlyList<KeyValuePair<DeployStage, string>> DeployStages { get; } =
+        Enum.GetValues<DeployStage>().Select(s => new KeyValuePair<DeployStage, string>(s, s.Label())).ToList();
+
+    [ObservableProperty] private DeployStage _selectedDeployStage = DeployStage.All;
+
     // ---- Listes déroulantes (dépendent des paramètres et du profil courant) ----
     [ObservableProperty] private IReadOnlyList<string> _experienceNames = [];
     [ObservableProperty] private IReadOnlyList<string> _monitoringVersions = [];
@@ -332,52 +338,64 @@ public sealed partial class MainViewModel : ObservableObject
         var ct = _cts.Token;
         try
         {
-            // 1. Compatibilité
-            var warnings = CompatibilityChecker.Check(profile, settings);
-            if (warnings.Count > 0)
-            {
-                var step = DeployStep.Done("Vérification des compatibilités", StepStatus.Warning, string.Join("\n", warnings));
-                Steps.Add(step);
-                if (!Dialogs.Confirm("Incompatibilités détectées :\n\n• " + string.Join("\n• ", warnings) +
-                                     "\n\nVoulez-vous poursuivre le déploiement ?", "Avertissement", MessageBoxImage.Warning))
-                {
-                    Steps.Add(DeployStep.Done("Déploiement", StepStatus.Error, "Annulé par l'utilisateur."));
-                    return;
-                }
-            }
-            else Steps.Add(DeployStep.Done("Vérification des compatibilités", StepStatus.Success, "Aucune incompatibilité détectée."));
+            var stage = SelectedDeployStage;
+            var all = stage == DeployStage.All;
 
-            // 2. Fichiers PC
+            // 1. Compatibilité (déploiement complet, ou vérification seule)
+            if (all || stage == DeployStage.Compatibility)
+            {
+                var warnings = CompatibilityChecker.Check(profile, settings);
+                if (warnings.Count > 0)
+                {
+                    Steps.Add(DeployStep.Done("Vérification des compatibilités", StepStatus.Warning, string.Join("\n", warnings)));
+                    if (all && !Dialogs.Confirm("Incompatibilités détectées :\n\n• " + string.Join("\n• ", warnings) +
+                                                "\n\nVoulez-vous poursuivre le déploiement ?", "Avertissement", MessageBoxImage.Warning))
+                    {
+                        Steps.Add(DeployStep.Done("Déploiement", StepStatus.Error, "Annulé par l'utilisateur."));
+                        return;
+                    }
+                }
+                else Steps.Add(DeployStep.Done("Vérification des compatibilités", StepStatus.Success, "Aucune incompatibilité détectée."));
+            }
+
+            // 2. Fichiers PC (toutes les étapes, ou celle choisie)
             var pcOk = true;
-            foreach (var step in deploy.BuildFileSteps(profile))
+            foreach (var step in deploy.BuildFileSteps(profile, stage))
             {
                 Steps.Add(step);
                 pcOk &= await step.RunAsync(ct);
             }
 
             // 3. Casques
-            var adb = new AdbClient(settings.AdbPath, settings.AdbInstallOptions);
-            var hvm = new HeadsetViewModel(adb, profile, settings);
-            var hw = new HeadsetWindow { DataContext = hvm, Owner = Application.Current.MainWindow };
-            hw.ShowDialog();
-            if (hvm.Result is { Count: > 0 } devices)
+            if (all || stage == DeployStage.Headsets)
             {
-                foreach (var step in deploy.BuildInstallSteps(profile, devices))
+                var adb = new AdbClient(settings.AdbPath, settings.AdbInstallOptions);
+                var hvm = new HeadsetViewModel(adb, profile, settings);
+                var hw = new HeadsetWindow { DataContext = hvm, Owner = Application.Current.MainWindow };
+                hw.ShowDialog();
+                if (hvm.Result is { Count: > 0 } devices)
                 {
-                    Steps.Add(step);
-                    await step.RunAsync(ct);
+                    foreach (var step in deploy.BuildInstallSteps(profile, devices))
+                    {
+                        Steps.Add(step);
+                        await step.RunAsync(ct);
+                    }
                 }
+                else Steps.Add(DeployStep.Done("Installation sur les casques", StepStatus.Skipped, "Étape ignorée."));
             }
-            else Steps.Add(DeployStep.Done("Installation sur les casques", StepStatus.Skipped, "Étape ignorée."));
 
             // 4. Bilan
             var errors = Steps.Count(s => s.Status == StepStatus.Error);
+            var title = all ? "Déploiement terminé" : $"{stage.Label()} : terminé";
             Steps.Add(errors == 0
-                ? DeployStep.Done("Déploiement terminé", StepStatus.Success, "Toutes les étapes se sont bien déroulées. Vous pouvez cliquer sur Launch.")
-                : DeployStep.Done("Déploiement terminé", StepStatus.Error, $"{errors} étape(s) en erreur."));
+                ? DeployStep.Done(title, StepStatus.Success, all
+                    ? "Toutes les étapes se sont bien déroulées. Vous pouvez cliquer sur Launch."
+                    : "Étape réussie. (Launch n'est activé qu'après « Tout déployer ».)")
+                : DeployStep.Done(title, StepStatus.Error, $"{errors} étape(s) en erreur."));
 
-            // Launch possible dès que la partie PC est déployée (les erreurs casques n'empêchent pas de lancer le serveur)
-            if (pcOk)
+            // Launch possible dès que la partie PC d'un déploiement complet est OK
+            // (les erreurs casques n'empêchent pas de lancer le serveur)
+            if (all && pcOk)
             {
                 Settings.LastDeployedProfile = profile.Name;
                 SaveSettings();

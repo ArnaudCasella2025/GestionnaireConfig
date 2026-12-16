@@ -15,14 +15,21 @@ public sealed class DeployService
     }
 
     /// <summary>Étapes "PC" : Venue, Configs, Monitoring, Check-in, Serveur.</summary>
-    public List<DeployStep> BuildFileSteps(Profile profile) =>
-    [
-        new DeployStep($"Venue ({profile.Device})", _ => Task.FromResult(DeployVenue(profile))),
-        new DeployStep("Configs", ct => Task.FromResult(DeployConfigs(profile, ct))),
-        new DeployStep("Monitoring", ct => Task.FromResult(DeployApp(ComponentKind.Monitoring, profile.MonitoringVersion, ct))),
-        new DeployStep("Check-in", ct => Task.FromResult(DeployApp(ComponentKind.CheckIn, profile.CheckInVersion, ct))),
-        new DeployStep("Serveur", ct => Task.FromResult(DeployApp(ComponentKind.Server, profile.ServerVersion, ct))),
-    ];
+    public List<DeployStep> BuildFileSteps(Profile profile) => BuildFileSteps(profile, DeployStage.All);
+
+    /// <summary>Étapes PC correspondant à la sélection (toutes, ou une seule ; aucune pour Compatibilité/Casques).</summary>
+    public List<DeployStep> BuildFileSteps(Profile profile, DeployStage stage)
+    {
+        var all = new (DeployStage Stage, DeployStep Step)[]
+        {
+            (DeployStage.Venue, new DeployStep($"Venue ({profile.Device})", _ => Task.FromResult(DeployVenue(profile)))),
+            (DeployStage.Configs, new DeployStep("Configs", ct => Task.FromResult(DeployConfigs(profile, ct)))),
+            (DeployStage.Monitoring, new DeployStep("Monitoring", ct => Task.FromResult(DeployApp(ComponentKind.Monitoring, profile.MonitoringVersion, ct)))),
+            (DeployStage.CheckIn, new DeployStep("Check-in", ct => Task.FromResult(DeployApp(ComponentKind.CheckIn, profile.CheckInVersion, ct)))),
+            (DeployStage.Server, new DeployStep("Serveur", ct => Task.FromResult(DeployApp(ComponentKind.Server, profile.ServerVersion, ct)))),
+        };
+        return all.Where(x => stage == DeployStage.All || x.Stage == stage).Select(x => x.Step).ToList();
+    }
 
     public StepOutcome DeployVenue(Profile p)
     {

@@ -86,6 +86,15 @@ public static class SmokeTest
             vm.Steps.Add(DeployStep.Done("Monitoring", StepStatus.Error, @"Dossier drive introuvable : G:\Drive\Monitoring\2.1.0"));
             vm.Steps.Add(new DeployStep("Check-in") { Status = StepStatus.Running, Message = "En cours…" });
             Pump();
+            Check(vm.DeployStages.Count == 8 && vm.SelectedDeployStage == DeployStage.All, "liste des étapes de Deploy", errors);
+            var stageCombo = FindAll<ComboBox>(main).FirstOrDefault(c => c.ItemsSource == vm.DeployStages);
+            if (stageCombo is null) errors.Add("Échec : liste des étapes introuvable à côté de Deploy");
+            else
+            {
+                stageCombo.SelectedIndex = 4; Pump();
+                Check(vm.SelectedDeployStage == DeployStage.Monitoring, $"sélection de l'étape (valeur : {vm.SelectedDeployStage})", errors);
+                stageCombo.SelectedIndex = 0; Pump();
+            }
             Capture(main, Path.Combine(outputFolder, "01-main.png"));
 
             // Changement d'expérience : la liste des builds suit

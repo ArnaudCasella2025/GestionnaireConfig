@@ -114,6 +114,10 @@
 
                 <!-- Actions -->
                 <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="False">
+                    <ComboBox DockPanel.Dock="Left" Width="230" Margin="0,0,6,0" VerticalContentAlignment="Center" FontSize="14"
+                              ItemsSource="{Binding DeployStages}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                              SelectedValue="{Binding SelectedDeployStage}" IsEnabled="{Binding IsIdle}"
+                              ToolTip="Étape exécutée par Deploy : tout, ou une seule étape pour tester"/>
                     <Button DockPanel.Dock="Left" Style="{StaticResource BigButton}" Background="{StaticResource Ok}"
                             Content="▶  Deploy" Command="{Binding DeployCommand}"/>
                     <Button DockPanel.Dock="Left" Style="{StaticResource BigButton}" Background="{StaticResource Accent}"

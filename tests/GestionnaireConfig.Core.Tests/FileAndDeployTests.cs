@@ -109,6 +109,29 @@ public class DeployServiceTests
         Assert.True(File.Exists(Path.Combine(e.S.Server.TargetFolder, "Server.exe")));
     }
 
+    [Theory]
+    [InlineData(DeployStage.All, 5)]
+    [InlineData(DeployStage.Venue, 1)]
+    [InlineData(DeployStage.Server, 1)]
+    [InlineData(DeployStage.Compatibility, 0)]
+    [InlineData(DeployStage.Headsets, 0)]
+    public void FileSteps_FilteredByStage(DeployStage stage, int expected)
+    {
+        using var e = new Env();
+        Assert.Equal(expected, new DeployService(e.S, e.Adb).BuildFileSteps(e.P, stage).Count);
+    }
+
+    [Fact]
+    public async Task SingleStage_OnlyTouchesItsTarget()
+    {
+        using var e = new Env();
+        foreach (var step in new DeployService(e.S, e.Adb).BuildFileSteps(e.P, DeployStage.CheckIn))
+            Assert.True(await step.RunAsync(default), step.Message);
+        Assert.True(File.Exists(Path.Combine(e.S.CheckIn.TargetFolder, "CheckIn.exe")));
+        Assert.False(Directory.Exists(e.S.Server.TargetFolder));
+        Assert.False(Directory.Exists(e.S.VenueTargetPico));
+    }
+
     [Fact]
     public void Venue_RenamedAndRoutedByDevice()
     {
