@@ -87,11 +87,25 @@ public sealed class DeployService
         _settings.FindBuild(p.Experience, p.BuildVersion)
         ?? throw new InvalidOperationException($"Build {p.BuildVersion} de {p.Experience} absent des paramètres.");
 
-    /// <summary>Lit (ou retourne le package forcé) du build sélectionné.</summary>
-    public string ResolvePackageName(BuildVersion build)
+    /// <summary>
+    /// Package à désinstaller : lu dans l'APK (qui fait foi) ; le champ Package des paramètres
+    /// sert de secours si l'APK est illisible. Note = précision affichée dans le journal.
+    /// </summary>
+    public (string Package, string Note) ResolvePackageName(BuildVersion build)
     {
-        if (!string.IsNullOrWhiteSpace(build.PackageOverride)) return build.PackageOverride.Trim();
-        return ApkReader.ReadPackageName(build.ApkPath);
+        var configured = build.PackageOverride.Trim();
+        try
+        {
+            var fromApk = ApkReader.ReadPackageName(build.ApkPath);
+            var note = configured.Length > 0 && configured != fromApk
+                ? $" — attention : les paramètres indiquaient {configured}, la valeur de l'APK est utilisée"
+                : "";
+            return (fromApk, note);
+        }
+        catch (Exception ex) when (configured.Length > 0)
+        {
+            return (configured, $" — lu dans les paramètres (APK illisible : {ex.Message})");
+        }
     }
 
     /// <summary>
@@ -109,8 +123,9 @@ public sealed class DeployService
                 var build = ResolveBuild(profile);
                 if (!File.Exists(build.ApkPath)) throw new FileNotFoundException($"APK introuvable : {build.ApkPath}");
                 apk = build.ApkPath;
-                package = ResolvePackageName(build);
-                return Task.FromResult(StepOutcome.Ok($"{package}  ({Path.GetFileName(apk)})"));
+                (package, var note) = ResolvePackageName(build);
+                var msg = $"{package}  ({Path.GetFileName(apk)}){note}";
+                return Task.FromResult(note.Length > 0 ? StepOutcome.Warn(msg) : StepOutcome.Ok(msg));
             })
         };
 

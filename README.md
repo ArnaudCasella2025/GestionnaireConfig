@@ -45,7 +45,7 @@ et **Launch** ne s'active qu'après un « Tout déployer » réussi.
    de la version choisie. Par sécurité, rien n'est supprimé si le dossier drive est introuvable, et les chemins
    dangereux (racine d'un lecteur, dossiers système/utilisateur) sont refusés.
 5. **Casques** : une fenêtre liste les casques connectés (**Réactualiser**, cases à cocher).
-   - **Installer** : lecture du nom de package dans l'APK, désinstallation de l'app existante si présente,
+   - **Installer** : lecture du nom de package dans l'APK (le champ Package des paramètres sert de secours si l'APK est illisible), désinstallation de l'app existante si présente,
      installation du nouvel APK, sur chaque casque sélectionné.
    - **Skip** : étape ignorée.
 
@@ -66,7 +66,7 @@ Le dernier profil déployé est mémorisé : Launch reste disponible après red�
 | Expériences | Liste des expériences |
 | Configs | Dossier local racine des configs |
 | Monitoring / Check-in / Serveur | Dossier local cible + versions (version, dossier drive, nom de l'exe) |
-| Builds (APK casques) | Versions par expérience (dossier drive, nom de l'APK, package forcé optionnel) |
+| Builds (APK casques) | Versions par expérience : dossier drive, nom de l'APK (« … » pour choisir le fichier), package Android (rempli automatiquement depuis l'APK, ou bouton « Lire » de la ligne) |
 | Compatibilité | Règles `SI [composant] [op] [version] ALORS [composant] doit être [op] [version]` |
 
 Exemples de règles :

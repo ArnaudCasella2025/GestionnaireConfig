@@ -14,9 +14,43 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _settings = settings;
         _store = store;
+        HookBuilds(settings);
     }
 
     [ObservableProperty] private AppSettings _settings;
+
+    partial void OnSettingsChanged(AppSettings value) => HookBuilds(value);
+
+    // ---- Remplissage automatique du package quand l'APK d'une ligne devient lisible ----
+    private void HookBuilds(AppSettings settings)
+    {
+        foreach (var b in settings.Builds) b.PropertyChanged += OnBuildChanged;
+        settings.Builds.CollectionChanged += (_, e) =>
+        {
+            foreach (var b in e.NewItems?.OfType<BuildVersion>() ?? []) b.PropertyChanged += OnBuildChanged;
+            foreach (var b in e.OldItems?.OfType<BuildVersion>() ?? []) b.PropertyChanged -= OnBuildChanged;
+        };
+    }
+
+    private void OnBuildChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender is BuildVersion b && e.PropertyName is nameof(BuildVersion.DriveFolder) or nameof(BuildVersion.ApkName))
+            TryFillPackage(b);
+    }
+
+    /// <summary>Lit le package si l'APK existe ; retourne l'erreur sinon (sans rien modifier).</summary>
+    private static string? TryFillPackage(BuildVersion b)
+    {
+        if (string.IsNullOrWhiteSpace(b.DriveFolder) || string.IsNullOrWhiteSpace(b.ApkName))
+            return "Renseignez l'emplacement et le nom de l'APK.";
+        try
+        {
+            if (!System.IO.File.Exists(b.ApkPath)) return $"APK introuvable : {b.ApkPath}";
+            b.PackageOverride = ApkReader.ReadPackageName(b.ApkPath);
+            return null;
+        }
+        catch (Exception ex) { return ex.Message; }
+    }
 
     public string DefaultProfilesFolder => System.IO.Path.Combine(_store.AppDataFolder, "Profiles");
     public string SettingsFilePath => _store.SettingsPath;
@@ -62,12 +96,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (SelectedBuild is not null) Settings.Builds.Remove(SelectedBuild);
     }
 
+    /// <summary>Bouton « Lire » d'une ligne : remplit le champ Package depuis l'APK de cette ligne.</summary>
     [RelayCommand]
-    private void ReadPackage()
+    private void ReadPackage(BuildVersion? build)
     {
-        if (SelectedBuild is null) { Dialogs.Info("Sélectionnez un build."); return; }
-        try { Dialogs.Info($"Package : {ApkReader.ReadPackageName(SelectedBuild.ApkPath)}", "Lecture de l'APK"); }
-        catch (Exception ex) { Dialogs.Error(ex.Message, "Lecture de l'APK"); }
+        if (build is null) return;
+        SelectedBuild = build;
+        var error = TryFillPackage(build);
+        if (error is not null)
+            Dialogs.Error($"Build {build.Experience} {build.Version} : {error}", "Lecture du package");
+    }
+
+    /// <summary>Bouton « … » d'une ligne : choix du fichier .apk (emplacement + nom + package).</summary>
+    [RelayCommand]
+    private void PickApk(BuildVersion? build)
+    {
+        if (build is null) return;
+        SelectedBuild = build;
+        var file = Dialogs.PickFile(string.IsNullOrWhiteSpace(build.ApkName) ? build.DriveFolder : build.ApkPath,
+            "APK Android (*.apk)|*.apk", "Choisir l'APK");
+        if (file is null) return;
+        build.DriveFolder = System.IO.Path.GetDirectoryName(file) ?? "";
+        build.ApkName = System.IO.Path.GetFileName(file);   // déclenche la lecture du package
+        var error = TryFillPackage(build);
+        if (error is not null) Dialogs.Error($"APK sélectionné, mais package illisible : {error}\nVous pouvez saisir le package à la main.", "Lecture du package");
     }
 
     [RelayCommand]

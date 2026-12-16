@@ -48,7 +48,10 @@ public sealed class BuildVersion : Observable
     public string Version { get => _version; set => Set(ref _version, value ?? ""); }
     public string DriveFolder { get => _driveFolder; set => Set(ref _driveFolder, value ?? ""); }
     public string ApkName { get => _apkName; set => Set(ref _apkName, value ?? ""); }
-    /// <summary>Optionnel : nom de package forcé (sinon lu dans l'APK).</summary>
+    /// <summary>
+    /// Nom du package Android (rempli depuis l'APK dans les paramètres). Au déploiement, l'APK fait foi ;
+    /// cette valeur sert de secours si l'APK est illisible. (Nom JSON conservé pour compatibilité.)
+    /// </summary>
     public string PackageOverride { get => _packageOverride; set => Set(ref _packageOverride, value ?? ""); }
 
     public string ApkPath => Path.Combine(DriveFolder, ApkName);

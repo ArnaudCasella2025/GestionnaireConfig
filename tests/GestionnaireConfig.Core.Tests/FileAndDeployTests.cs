@@ -187,6 +187,28 @@ public class DeployServiceTests
     }
 
     [Fact]
+    public void Package_ApkIsAuthoritative_FieldIsFallback()
+    {
+        using var e = new Env();
+        var svc = new DeployService(e.S, e.Adb);
+        var b = e.S.Builds[0];
+
+        b.PackageOverride = "";
+        Assert.Equal(("com.studio.space", ""), svc.ResolvePackageName(b));
+
+        b.PackageOverride = "com.old.name";   // champ obsolète : l'APK l'emporte, avec avertissement
+        var (pkg, note) = svc.ResolvePackageName(b);
+        Assert.Equal("com.studio.space", pkg);
+        Assert.Contains("com.old.name", note);
+
+        File.WriteAllText(b.ApkPath, "pas un zip");   // APK illisible : on se rabat sur le champ
+        Assert.Equal("com.old.name", svc.ResolvePackageName(b).Package);
+
+        b.PackageOverride = "";
+        Assert.ThrowsAny<Exception>(() => svc.ResolvePackageName(b));
+    }
+
+    [Fact]
     public async Task InstallSteps_InstallFailure_IsRed()
     {
         using var e = new Env();

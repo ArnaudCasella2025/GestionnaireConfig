@@ -181,6 +181,10 @@ public static class SmokeTest
         if (combo is null) errors.Add("Échec : liste Expérience des builds introuvable");
         else
         {
+            var lire = FindAll<Button>(tabs).Count(b => (b.Content as string) == "Lire");
+            Check(lire == svm.Settings.Builds.Count, $"un bouton « Lire » par ligne de build attendu ({lire}/{svm.Settings.Builds.Count})", errors);
+            Check(svm.ReadPackageCommand.CanExecute(svm.Settings.Builds[0]) && svm.PickApkCommand.CanExecute(svm.Settings.Builds[0]),
+                "commandes Lire / Choisir l'APK", errors);
             combo.SelectedIndex = 1; Pump();
             Check(svm.Settings.Builds[0].Experience == "Jungle", $"expérience du build non enregistrée (valeur : '{svm.Settings.Builds[0].Experience}')", errors);
         }
