@@ -22,68 +22,132 @@ public static class RealInputTest
 {
     public const string TypedPath = @"G:\Drive partagés\Lucid Realities\UCA [2026]\04_Build\Monitoring\2.1.0";
 
+    public const string NewRowPath = @"G:\Drive partagés\Lucid Realities\UCA [2026]\04_Build\Monitoring\2.0.3";
+
     public static void Run(MainViewModel vm, SettingsStore store, List<string> errors, List<string> info)
     {
-        var script = Script(errors, info);
-        vm.OpenSettingsCommand.Execute(null);   // ShowDialog : le script pilote la fenêtre pendant ce temps
+        // 1re ouverture : saisie dans une ligne existante + ajout d'une ligne, puis OK
+        RunDialog(vm, () => FirstOpening(errors, info), errors);
+        var disk = Json.Load<AppSettings>(store.SettingsPath).Monitoring.Versions;
+        info.Add($"Après OK, sur disque : {string.Join(" | ", disk.Select(v => $"{v.Version}='{v.DriveFolder}'"))}");
+        if (disk.Count < 2 || disk[1].DriveFolder != TypedPath)
+            errors.Add("Échec : chemin saisi au clavier absent de settings.json après OK");
+        if (disk.Count < 3 || disk[2].Version != "2.0.3" || disk[2].DriveFolder != NewRowPath)
+            errors.Add("Échec : ligne ajoutée (version + chemin) absente de settings.json après OK");
 
-        var frame = new DispatcherFrame();
-        var timeout = DateTime.Now.AddSeconds(30);
-        script.ContinueWith(_ => frame.Continue = false, TaskScheduler.FromCurrentSynchronizationContext());
-        if (!script.IsCompleted) Dispatcher.PushFrame(frame);
-        if (DateTime.Now > timeout) errors.Add("Échec : scénario clavier/souris trop long");
-
-        var inMemory = vm.Settings.Monitoring.Versions[1].DriveFolder;
-        var onDisk = Json.Load<AppSettings>(store.SettingsPath).Monitoring.Versions[1].DriveFolder;
-        info.Add($"Saisie réelle : en mémoire = '{inMemory}', sur disque = '{onDisk}'");
-        if (onDisk != TypedPath)
-            errors.Add($"Échec : chemin saisi au clavier perdu après OK (mémoire : '{inMemory}', disque : '{onDisk}')");
+        // 2e ouverture : les chemins doivent être affichés ; on ressort par OK sans rien toucher
+        RunDialog(vm, () => SecondOpening(errors, info), errors);
+        disk = Json.Load<AppSettings>(store.SettingsPath).Monitoring.Versions;
+        info.Add($"Après 2e OK, sur disque : {string.Join(" | ", disk.Select(v => $"{v.Version}='{v.DriveFolder}'"))}");
+        if (disk.Count < 3 || disk[1].DriveFolder != TypedPath || disk[2].DriveFolder != NewRowPath)
+            errors.Add("Échec : chemins perdus après réouverture des paramètres puis OK");
     }
 
-    private static async Task Script(List<string> errors, List<string> info)
+    private static void RunDialog(MainViewModel vm, Func<Task> script, List<string> errors)
+    {
+        Task? task = null;
+        Application.Current.Dispatcher.BeginInvoke(() => task = script());
+        vm.OpenSettingsCommand.Execute(null);   // ShowDialog : le script pilote la fenêtre pendant ce temps
+        var frame = new DispatcherFrame();
+        if (task is { IsCompleted: false })
+        {
+            task.ContinueWith(_ => frame.Continue = false, TaskScheduler.FromCurrentSynchronizationContext());
+            Dispatcher.PushFrame(frame);
+        }
+    }
+
+    private static async Task<(SettingsWindow, TabControl)?> OpenMonitoringTab(List<string> errors)
+    {
+        SettingsWindow? sw = null;
+        for (var i = 0; i < 50 && sw is null; i++)
+        {
+            await Task.Delay(100);
+            sw = Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsLoaded);
+        }
+        if (sw is null) { errors.Add("Échec : fenêtre Paramètres non ouverte"); return null; }
+        sw.Activate();
+        SetForegroundWindow(new WindowInteropHelper(sw).Handle);
+        await Task.Delay(300);
+        var tabs = Find<TabControl>(sw).First();
+        // clic souris sur l'onglet, comme l'utilisateur
+        Click(tabs.Items.Cast<TabItem>().First(t => (t.Header as string) == "Monitoring"));
+        await Task.Delay(600);
+        return (sw, tabs);
+    }
+
+    private static TextBox PathCell(TabControl tabs, int row) =>
+        Find<TextBox>(Find<PathBox>(Find<DataGrid>(tabs).First()).ElementAt(row)).First();
+
+    private static TextBox VersionCell(TabControl tabs, int row) =>
+        Find<TextBox>(Find<DataGrid>(tabs).First()).Where(t => Find<PathBox>(t).Any() == false && !IsInPathBox(t)).ElementAt(row * 2);
+
+    private static bool IsInPathBox(DependencyObject d)
+    {
+        for (var p = VisualTreeHelper.GetParent(d); p is not null; p = VisualTreeHelper.GetParent(p))
+            if (p is PathBox) return true;
+        return false;
+    }
+
+    private static async Task TypeInto(Func<TextBox> cell, string text)
+    {
+        Click(cell()); await Task.Delay(400);
+        Click(cell()); await Task.Delay(400);
+        Keys(0x11, 0x41); await Task.Delay(150);   // Ctrl+A
+        TypeText(text); await Task.Delay(600);
+    }
+
+    private static async Task ClickOk(SettingsWindow sw, List<string> errors)
+    {
+        Click(Find<Button>(sw).First(b => (b.Content as string) == "OK"));
+        for (var i = 0; i < 30 && sw.IsVisible; i++) await Task.Delay(100);
+        if (sw.IsVisible) { errors.Add("Échec : le clic souris sur OK n'a pas fermé la fenêtre"); sw.DialogResult = true; }
+    }
+
+    private static async Task FirstOpening(List<string> errors, List<string> info)
     {
         SettingsWindow? sw = null;
         try
         {
-            for (var i = 0; i < 40 && sw is null; i++)
-            {
-                await Task.Delay(100);
-                sw = Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsLoaded);
-            }
-            if (sw is null) { errors.Add("Échec : fenêtre Paramètres non ouverte"); return; }
-            sw.Activate();
-            SetForegroundWindow(new WindowInteropHelper(sw).Handle);
-            await Task.Delay(300);
+            var opened = await OpenMonitoringTab(errors);
+            if (opened is null) return;
+            var (w, tabs) = opened.Value;
+            sw = w;
+            await TypeInto(() => PathCell(tabs, 1), TypedPath);
+            info.Add($"Cellule ligne 2 après saisie : '{PathCell(tabs, 1).Text}'");
 
-            var tabs = Find<TabControl>(sw).First();
-            tabs.SelectedIndex = tabs.Items.Cast<TabItem>().ToList().FindIndex(t => (t.Header as string) == "Monitoring");
-            await Task.Delay(500);
-
-            TextBox Cell() => Find<TextBox>(Find<PathBox>(Find<DataGrid>(tabs).First()).ElementAt(1)).First();
-
-            // Comme un utilisateur : clic, re-clic (peut faire passer la cellule en édition), puis saisie
-            Click(Cell()); await Task.Delay(400);
-            Click(Cell()); await Task.Delay(400);
-            Click(Cell()); await Task.Delay(300);
-            Keys(0x11, 0x41);           // Ctrl+A
-            await Task.Delay(150);
-            TypeText(TypedPath);
+            Click(Find<Button>(tabs).First(b => (b.Content as string) == "Ajouter une version"));
             await Task.Delay(600);
-            info.Add($"Texte affiché dans la cellule après saisie : '{Cell().Text}'");
-            if (Cell().Text != TypedPath) info.Add("ATTENTION : la saisie clavier simulée n'a pas abouti (bureau non interactif ?)");
-
-            var ok = Find<Button>(sw).First(b => (b.Content as string) == "OK");
-            Click(ok);
-            for (var i = 0; i < 30 && sw.IsVisible; i++) await Task.Delay(100);
-            if (sw.IsVisible)
-            {
-                errors.Add("Échec : le clic souris sur OK n'a pas fermé la fenêtre");
-                sw.DialogResult = true;
-            }
+            await TypeInto(() => VersionCell(tabs, 2), "2.0.3");
+            await TypeInto(() => PathCell(tabs, 2), NewRowPath);
+            info.Add($"Nouvelle ligne après saisie : version '{VersionCell(tabs, 2).Text}', chemin '{PathCell(tabs, 2).Text}'");
+            await ClickOk(sw, errors);
         }
         catch (Exception ex)
         {
-            errors.Add("Exception (scénario réel) : " + ex);
+            errors.Add("Exception (1re ouverture) : " + ex);
+            if (sw is { IsVisible: true }) sw.DialogResult = false;
+        }
+    }
+
+    private static async Task SecondOpening(List<string> errors, List<string> info)
+    {
+        SettingsWindow? sw = null;
+        try
+        {
+            var opened = await OpenMonitoringTab(errors);
+            if (opened is null) return;
+            var (w, tabs) = opened.Value;
+            sw = w;
+            var shown1 = PathCell(tabs, 1).Text;
+            var shown2 = PathCell(tabs, 2).Text;
+            info.Add($"Réouverture, affiché : ligne 2 = '{shown1}', ligne 3 = '{shown2}'");
+            if (shown1 != TypedPath) errors.Add($"Échec : à la réouverture, chemin ligne 2 affiché vide/faux ('{shown1}')");
+            if (shown2 != NewRowPath) errors.Add($"Échec : à la réouverture, chemin ligne ajoutée affiché vide/faux ('{shown2}')");
+            await ClickOk(sw, errors);
+        }
+        catch (Exception ex)
+        {
+            errors.Add("Exception (2e ouverture) : " + ex);
             if (sw is { IsVisible: true }) sw.DialogResult = false;
         }
     }
