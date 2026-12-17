@@ -242,17 +242,20 @@ public sealed class DeployService
                 if (commands.Count == 0) return StepOutcome.Warn("Aucune commande de droits configurée dans les paramètres.");
                 var failedRequired = new List<string>();
                 var failedOptional = new List<string>();
+                var notes = new List<string>();
                 foreach (var c in commands)
                 {
                     try { await _adb.ShellAsync(d.Serial, c.ShellCommand, ct); }
                     catch (InvalidOperationException ex)
                     {
-                        var line = $"{c.ShellCommand} → {ex.Message.Trim()}";
+                        var already = await AlreadyDeviceOwnerAsync(d.Serial, c.ShellCommand, ex.Message, ct);
+                        if (already is not null) { notes.Add(already); continue; }
+                        var line = $"{c.ShellCommand} → {ShortError(ex.Message)}";
                         (c.Required ? failedRequired : failedOptional).Add(line);
                     }
                 }
                 var ok = commands.Count - failedRequired.Count - failedOptional.Count;
-                var summary = $"{ok}/{commands.Count} commande(s) réussie(s).";
+                var summary = $"{ok}/{commands.Count} commande(s) réussie(s)." + (notes.Count > 0 ? " " + string.Join(" ", notes) : "");
                 if (failedRequired.Count > 0)
                     throw new InvalidOperationException(summary + " Échec (obligatoire) : " + string.Join(" | ", failedRequired) +
                         (failedOptional.Count > 0 ? " — Échec (facultatif) : " + string.Join(" | ", failedOptional) : ""));
@@ -262,5 +265,35 @@ public sealed class DeployService
             }));
         }
         return steps;
+    }
+
+    /// <summary>
+    /// « dpm set-device-owner » refusé parce qu'un device owner existe déjà : si c'est bien notre app, l'objectif est atteint.
+    /// Renvoie une note (succès) ou null (vrai échec).
+    /// </summary>
+    private async Task<string?> AlreadyDeviceOwnerAsync(string serial, string command, string error, CancellationToken ct)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(command, @"set-device-owner\s+(?:--user\s+\S+\s+)?([\w.]+)/");
+        if (!m.Success || !error.Contains("already", StringComparison.OrdinalIgnoreCase)) return null;
+        var package = m.Groups[1].Value;
+        try
+        {
+            var policy = await _adb.ShellAsync(serial, "dumpsys device_policy", ct);
+            return policy.Contains(package, StringComparison.Ordinal) ? $"Device owner déjà en place ({package})." : null;
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains(package, StringComparison.Ordinal))
+        {
+            // dumpsys a pu contenir « Exception » ou « Error » : son texte est dans le message
+            return $"Device owner déjà en place ({package}).";
+        }
+        catch (InvalidOperationException) { return null; }
+    }
+
+    /// <summary>Message d'erreur sans la pile d'appels Java (lignes « at … »).</summary>
+    public static string ShortError(string message)
+    {
+        var lines = message.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("at ")).ToList();
+        var ex = lines.FirstOrDefault(l => l.Contains("Exception:"));
+        return ex ?? (lines.Count > 0 ? string.Join(" ", lines.Take(2)) : message.Trim());
     }
 }

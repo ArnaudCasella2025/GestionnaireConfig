@@ -314,6 +314,35 @@ public class DeployServiceTests
         Assert.Contains("4/5", steps[^1].Message);
     }
 
+    private const string AlreadyOwner = "Exception occurred while executing 'set-device-owner':\njava.lang.IllegalStateException: Trying to set the device owner, but device owner is already set.\n\tat com.android.server.devicepolicy.DevicePolicyManagerService.enforceCanSetDeviceOwnerLocked(DevicePolicyManagerService.java:9493)";
+
+    [Fact]
+    public async Task Daemon_DeviceOwnerAlreadyOurs_IsSuccess_EvenIfRequired()
+    {
+        using var e = new Env();
+        e.P.DaemonVersion = "1.2";
+        e.S.DaemonCommands[0].Required = true;
+        e.Adb.ShellFailures["set-device-owner"] = AlreadyOwner;
+        e.Adb.ShellOutputs["dumpsys device_policy"] = "Device Owner:\n  admin=ComponentInfo{com.LucidRealities.Daemon/com.lucidrealities.daemon.DaemonAdminReceiver}";
+        var steps = await RunDaemon(e, HeadsetA);
+        Assert.Equal(StepStatus.Success, steps[^1].Status);
+        Assert.Contains("Device owner déjà en place", steps[^1].Message);
+    }
+
+    [Fact]
+    public async Task Daemon_DeviceOwnerIsAnotherApp_IsError_WithShortMessage()
+    {
+        using var e = new Env();
+        e.P.DaemonVersion = "1.2";
+        e.S.DaemonCommands[0].Required = true;
+        e.Adb.ShellFailures["set-device-owner"] = AlreadyOwner;
+        e.Adb.ShellOutputs["dumpsys device_policy"] = "Device Owner:\n  admin=ComponentInfo{com.other.mdm/.Admin}";
+        var steps = await RunDaemon(e, HeadsetA);
+        Assert.Equal(StepStatus.Error, steps[^1].Status);
+        Assert.Contains("java.lang.IllegalStateException: Trying to set the device owner, but device owner is already set.", steps[^1].Message);
+        Assert.DoesNotContain("enforceCanSetDeviceOwnerLocked", steps[^1].Message);
+    }
+
     [Fact]
     public async Task Daemon_RequiredRightFails_IsError()
     {

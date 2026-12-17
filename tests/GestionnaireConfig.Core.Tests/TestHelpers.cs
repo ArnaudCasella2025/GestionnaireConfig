@@ -127,6 +127,8 @@ public sealed class FakeAdb : IAdbClient
     public bool FailUninstall { get; set; }
     /// <summary>Commandes shell qui échouent (sous-chaîne → message).</summary>
     public Dictionary<string, string> ShellFailures { get; } = new();
+    /// <summary>Sortie de commandes shell précises (commande exacte → sortie).</summary>
+    public Dictionary<string, string> ShellOutputs { get; } = new();
 
     public Task InstallAsync(string serial, string apkPath, CancellationToken ct = default)
     {
@@ -148,7 +150,7 @@ public sealed class FakeAdb : IAdbClient
         Log.Add($"shell {serial} {command}");
         var fail = ShellFailures.FirstOrDefault(f => command.Contains(f.Key));
         if (fail.Key is not null) throw new InvalidOperationException(fail.Value);
-        return Task.FromResult("");
+        return Task.FromResult(ShellOutputs.TryGetValue(command, out var o) ? o : "");
     }
 }
 
