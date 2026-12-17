@@ -3,6 +3,8 @@
 Utilitaire Windows (WPF / .NET 8) pour déployer en un clic un **profil** complet : fichier Venue, configs,
 applications PC (Monitoring, Check-in, Serveur) et build de l'expérience sur les casques VR (HTC / PICO) via ADB.
 
+> 📖 **[Tutoriel illustré (captures d'écran)](docs/TUTORIEL.md)**
+
 ## Installation
 
 Télécharger `GestionnaireConfig.exe` (artefact **GestionnaireConfig-win-x64** du workflow GitHub Actions
