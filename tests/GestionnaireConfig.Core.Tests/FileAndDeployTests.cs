@@ -93,6 +93,7 @@ public class DeployServiceTests
         public readonly AppSettings S = new();
         public readonly Profile P;
         public readonly FakeAdb Adb = new();
+        public const string GlobalJson = "{\n  // réglages\n  \"Server\": { \"Port\": 7777 },\n  \"PackageVersion\": \"0.0.1\",\n  \"Name\": \"Space\"\n}\n";
 
         public Env()
         {
@@ -112,6 +113,7 @@ public class DeployServiceTests
             AxmlBuilder.WriteApk(T.Sub("drive", "apk", "space-1.5.apk"), "com.studio.space");
             S.Builds.Add(new BuildVersion { Experience = "Space", Version = "1.5", DriveFolder = T.Sub("drive", "apk"), ApkName = "space-1.5.apk" });
             T.File("sources/cfg/game.ini", "ini"); T.File("sources/cfg/levels/l1.json", "l1");
+            T.File("sources/cfg/config.global.json", GlobalJson);
             P = new Profile
             {
                 Name = "Salle A", Experience = "Space", Device = DeviceType.PICO,
@@ -224,6 +226,51 @@ public class DeployServiceTests
         e.S.CheckIn.Versions[0].ExeName = "Wrong.exe";
         var r = new DeployService(e.S, e.Adb).DeployApp(ComponentKind.CheckIn, "1.0", default);
         Assert.Equal(StepStatus.Warning, r.Status);
+    }
+
+    [Fact]
+    public void Configs_SetsPackageVersion_InCopyOnly_KeepingFormatting()
+    {
+        using var e = new Env();
+        e.P.BuildVersion = "0.8.28";
+        var r = new DeployService(e.S, e.Adb).DeployConfigs(e.P, default);
+        Assert.Equal(StepStatus.Success, r.Status);
+        Assert.Contains("PackageVersion = 0.8.28", r.Message);
+        var copied = File.ReadAllText(Path.Combine(e.S.ConfigRoot, "Space", "config.global.json"));
+        Assert.Equal(Env.GlobalJson.Replace("\"0.0.1\"", "\"0.8.28\""), copied);
+        Assert.Equal(Env.GlobalJson, File.ReadAllText(Path.Combine(e.P.ConfigSourceFolder, "config.global.json")));   // source intacte
+    }
+
+    [Fact]
+    public void Configs_NoGlobalConfig_IsWarning()
+    {
+        using var e = new Env();
+        File.Delete(Path.Combine(e.P.ConfigSourceFolder, "config.global.json"));
+        var r = new DeployService(e.S, e.Adb).DeployConfigs(e.P, default);
+        Assert.Equal(StepStatus.Warning, r.Status);
+        Assert.Contains("introuvable", r.Message);
+    }
+
+    [Fact]
+    public void Configs_FieldMissing_IsWarning()
+    {
+        using var e = new Env();
+        File.WriteAllText(Path.Combine(e.P.ConfigSourceFolder, "config.global.json"), "{ \"Other\": 1 }");
+        var r = new DeployService(e.S, e.Adb).DeployConfigs(e.P, default);
+        Assert.Equal(StepStatus.Warning, r.Status);
+        Assert.Contains("absent", r.Message);
+    }
+
+    [Fact]
+    public void ConfigPatcher_KeepsBom_AndReplacesNonStringValue()
+    {
+        using var t = new TempDir();
+        var f = t.File("c.json");
+        File.WriteAllBytes(f, [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes("{\"PackageVersion\":null}")]);
+        Assert.Equal(1, ConfigPatcher.SetField(f, "PackageVersion", "0.4.0-dev1"));
+        var bytes = File.ReadAllBytes(f);
+        Assert.Equal(0xEF, bytes[0]);
+        Assert.Equal("{\"PackageVersion\":\"0.4.0-dev1\"}", System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3));
     }
 
     [Fact]

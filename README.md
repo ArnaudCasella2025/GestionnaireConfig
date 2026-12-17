@@ -41,6 +41,7 @@ et **Launch** ne s'active qu'après un « Tout déployer » réussi.
    (renommé si un *nom de fichier cible* est défini).
 3. **Configs** : le contenu du dossier source est copié dans `[dossier de config]\[Nom de l'expérience]`
    (les fichiers existants sont écrasés ; les autres sont conservés).
+   Ensuite, dans la **copie** de `config.global.json` (à la racine, sinon dans un sous-dossier), le champ `PackageVersion` reçoit la version de Build du profil ; le reste du fichier n'est pas modifié, et le fichier sur le drive n'est jamais touché. Fichier ou champ absent : avertissement orange.
 4. **Monitoring, Check-in, Serveur** : le dossier local est **vidé**, puis rempli avec le contenu du dossier drive
    de la version choisie. Par sécurité, rien n'est supprimé si le dossier drive est introuvable, et les chemins
    dangereux (racine d'un lecteur, dossiers système/utilisateur) sont refusés.

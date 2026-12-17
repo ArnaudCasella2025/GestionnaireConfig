@@ -50,7 +50,22 @@ public sealed class DeployService
             throw new InvalidOperationException("Aucune expérience sélectionnée dans le profil.");
         var target = Path.Combine(_settings.ConfigRoot, ProfileStore.SafeFileName(p.Experience));
         var n = FileOperations.CopyDirectoryContents(p.ConfigSourceFolder, target, ct, report);
-        return StepOutcome.Ok($"{n} fichier(s) copié(s) vers {target}");
+        var msg = $"{n} fichier(s) copié(s) vers {target}";
+
+        // PackageVersion de config.global.json = version de build du profil (dans la copie uniquement, jamais sur le drive)
+        var globals = ConfigPatcher.FindGlobalConfigs(target);
+        if (globals.Count == 0)
+            return StepOutcome.Warn(msg + $" — attention : {ConfigPatcher.GlobalConfigFileName} introuvable, {ConfigPatcher.PackageVersionField} non mis à jour.");
+        if (string.IsNullOrWhiteSpace(p.BuildVersion))
+            return StepOutcome.Warn(msg + $" — attention : aucune version de build dans le profil, {ConfigPatcher.PackageVersionField} non modifié.");
+        var missing = new List<string>();
+        foreach (var file in globals)
+            if (ConfigPatcher.SetField(file, ConfigPatcher.PackageVersionField, p.BuildVersion) == 0)
+                missing.Add(Path.GetRelativePath(target, file));
+        if (missing.Count > 0)
+            return StepOutcome.Warn(msg + $" — attention : champ {ConfigPatcher.PackageVersionField} absent de {string.Join(", ", missing)}.");
+        return StepOutcome.Ok(msg + $" — {ConfigPatcher.PackageVersionField} = {p.BuildVersion}" +
+                              (globals.Count > 1 ? $" ({globals.Count} fichiers {ConfigPatcher.GlobalConfigFileName})" : ""));
     }
 
     public StepOutcome DeployApp(ComponentKind kind, string version, CancellationToken ct, Action<string>? report = null)
