@@ -44,6 +44,7 @@ et **Launch** ne s'active qu'après un « Tout déployer » réussi.
 4. **Monitoring, Check-in, Serveur** : le dossier local est **vidé**, puis rempli avec le contenu du dossier drive
    de la version choisie. Par sécurité, rien n'est supprimé si le dossier drive est introuvable, et les chemins
    dangereux (racine d'un lecteur, dossiers système/utilisateur) sont refusés.
+   Si un de ces programmes tourne encore (même sans fenêtre), l'outil propose de le fermer ; sinon l'étape s'arrête **sans rien supprimer**. L'avancement de la copie (%, fichiers, Mo) s'affiche en direct dans le journal.
 5. **Casques** : une fenêtre liste les casques connectés (**Réactualiser**, cases à cocher).
    - **Installer** : lecture du nom de package dans l'APK (le champ Package des paramètres sert de secours si l'APK est illisible), désinstallation de l'app existante si présente,
      installation du nouvel APK, sur chaque casque sélectionné.

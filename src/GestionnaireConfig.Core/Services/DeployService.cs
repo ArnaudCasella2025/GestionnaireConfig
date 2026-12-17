@@ -7,9 +7,11 @@ public sealed class DeployService
 {
     private readonly AppSettings _settings;
     private readonly IAdbClient _adb;
+    private readonly IRunningProcesses? _processes;
 
-    public DeployService(AppSettings settings, IAdbClient adb)
+    public DeployService(AppSettings settings, IAdbClient adb, IRunningProcesses? processes = null)
     {
+        _processes = processes;
         _settings = settings;
         _adb = adb;
     }
@@ -64,8 +66,23 @@ public sealed class DeployService
         if (FileOperations.IsSameOrInside(comp.TargetFolder, v.DriveFolder) || FileOperations.IsSameOrInside(v.DriveFolder, comp.TargetFolder))
             throw new InvalidOperationException("Le dossier cible et le dossier drive se chevauchent.");
 
-        FileOperations.ClearDirectory(comp.TargetFolder, report);
-        var n = FileOperations.CopyDirectoryContents(v.DriveFolder, comp.TargetFolder, ct, report);
+        // Un programme lancé depuis la cible empêche de la vider (« Access denied ») : on s'arrête AVANT de supprimer quoi que ce soit.
+        var running = (_processes?.FindInFolder(comp.TargetFolder) ?? []).Where(r => r.Confirmed).ToList();
+        if (running.Count > 0)
+            throw new InvalidOperationException($"Programme(s) en cours d'exécution depuis {comp.TargetFolder} : {string.Join(", ", running)}. " +
+                                                "Fermez-le(s) (Gestionnaire des tâches si aucune fenêtre) puis relancez l'étape. Rien n'a été supprimé.");
+
+        int n;
+        try
+        {
+            FileOperations.ClearDirectory(comp.TargetFolder, report);
+            n = FileOperations.CopyDirectoryContents(v.DriveFolder, comp.TargetFolder, ct, report);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new UnauthorizedAccessException(ex.Message + " — Fichier verrouillé : le programme tourne peut-être encore (vérifiez le Gestionnaire des tâches), " +
+                                                  "ou un antivirus / « Accès contrôlé aux dossiers » bloque l'écriture. Le dossier cible peut être incomplet : relancez l'étape.", ex);
+        }
         var msg = $"Version {v.Version} : {n} fichier(s) copié(s) vers {comp.TargetFolder}";
         if (!string.IsNullOrWhiteSpace(v.ExeName) && !File.Exists(Path.Combine(comp.TargetFolder, v.ExeName)))
             return StepOutcome.Warn(msg + $" — attention : {v.ExeName} introuvable après copie.");

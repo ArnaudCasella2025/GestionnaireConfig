@@ -173,6 +173,39 @@ public class DeployServiceTests
         Assert.True(File.Exists(Path.Combine(e.S.VenueTargetHtc, "venue.json")));
     }
 
+    private sealed class FakeProcesses(params RunningProcess[] running) : IRunningProcesses
+    {
+        public IReadOnlyList<RunningProcess> FindInFolder(string folder) => running;
+        public IReadOnlyList<RunningProcess> Kill(IEnumerable<RunningProcess> processes, TimeSpan wait) => [];
+    }
+
+    [Fact]
+    public void App_ProgramStillRunning_ClearMessage_AndNothingDeleted()
+    {
+        using var e = new Env();
+        var existing = e.T.File("local/server/Server.exe");
+        var svc = new DeployService(e.S, e.Adb, new FakeProcesses(new RunningProcess(42, "Server", existing)));
+        var ex = Assert.Throws<InvalidOperationException>(() => svc.DeployApp(ComponentKind.Server, "3.0", default));
+        Assert.Contains("Server.exe (PID 42)", ex.Message);
+        Assert.Contains("Rien n'a été supprimé", ex.Message);
+        Assert.True(File.Exists(existing));
+    }
+
+    [Fact]
+    public void App_NoProgramRunning_Deploys()
+    {
+        using var e = new Env();
+        var r = new DeployService(e.S, e.Adb, new FakeProcesses()).DeployApp(ComponentKind.Server, "3.0", default);
+        Assert.NotEqual(StepStatus.Error, r.Status);
+    }
+
+    [Fact]
+    public void RunningProcesses_EmptyOrMissingFolder_FindsNothing()
+    {
+        Assert.Empty(new RunningProcesses().FindInFolder(""));
+        Assert.Empty(new RunningProcesses().FindInFolder(Path.Combine(Path.GetTempPath(), "gc-missing-" + Guid.NewGuid())));
+    }
+
     [Fact]
     public void App_MissingDriveFolder_DoesNotClearTarget()
     {

@@ -342,7 +342,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         var profile = Json.Clone(Current);
         var settings = Json.Clone(Settings);
-        var deploy = new DeployService(settings, new AdbClient(settings.AdbPath, settings.AdbInstallOptions));
+        var processes = new RunningProcesses();
+        var deploy = new DeployService(settings, new AdbClient(settings.AdbPath, settings.AdbInstallOptions), processes);
 
         Steps.Clear();
         IsBusy = true;
@@ -368,6 +369,23 @@ public sealed partial class MainViewModel : ObservableObject
                     }
                 }
                 else Steps.Add(DeployStep.Done("Vérification des compatibilités", StepStatus.Success, "Aucune incompatibilité détectée."));
+            }
+
+            // 2a. Programmes encore lancés depuis les dossiers à remplacer : proposer de les fermer
+            var kinds = new (DeployStage Stage, ComponentKind Kind)[]
+                { (DeployStage.Monitoring, ComponentKind.Monitoring), (DeployStage.CheckIn, ComponentKind.CheckIn), (DeployStage.Server, ComponentKind.Server) };
+            var folders = kinds.Where(k => all || stage == k.Stage)
+                .Select(k => settings.GetComponent(k.Kind)?.TargetFolder ?? "").Where(f => f != "").ToList();
+            var running = await Task.Run(() => folders.SelectMany(processes.FindInFolder).DistinctBy(p => p.Pid).ToList());
+            if (running.Count > 0 && Dialogs.Confirm(
+                    "Ces programmes tournent encore et empêchent de remplacer leurs fichiers :\n\n• " + string.Join("\n• ", running) +
+                    "\n\nLes fermer maintenant pour continuer le déploiement ?", "Programmes en cours d'exécution", MessageBoxImage.Warning))
+            {
+                var still = await Task.Run(() => processes.Kill(running, TimeSpan.FromSeconds(10)));
+                Steps.Add(still.Count == 0
+                    ? DeployStep.Done("Fermeture des programmes", StepStatus.Success, "Fermé(s) : " + string.Join(", ", running))
+                    : DeployStep.Done("Fermeture des programmes", StepStatus.Error, "Impossible de fermer : " + string.Join(", ", still) +
+                                      " (lancé(s) en administrateur ? fermez-les via le Gestionnaire des tâches)"));
             }
 
             // 2. Fichiers PC (toutes les étapes, ou celle choisie)
