@@ -13,6 +13,11 @@ on:
         description: "Release existante à laquelle joindre l'exe (ex. 1.0.4)"
         required: false
         default: ""
+      captures:
+        description: "Produire les captures d'écran du tutoriel (publiées dans la pré-release « captures-tutoriel »)"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   build:
@@ -56,6 +61,22 @@ jobs:
           Get-Content smoke/smoke.log | ForEach-Object { if ($_ -ne 'OK') { Write-Output "::error::$_" } else { Write-Output $_ } }
           exit $p.ExitCode
 
+      - name: Captures du tutoriel
+        if: inputs.captures
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $p = Start-Process -FilePath publish/GestionnaireConfig.exe -ArgumentList '--captures', "$PWD/captures" -PassThru -Wait
+          Get-Content captures/captures.log | ForEach-Object { if ($_ -ne 'OK') { Write-Output "::error::$_" } else { Write-Output $_ } }
+          Get-ChildItem captures -Filter *.png | ForEach-Object { Write-Output "::notice::$($_.Name)" }
+          exit $p.ExitCode
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.captures
+        with:
+          name: captures-tutoriel
+          path: captures/*.png
+
       - uses: actions/upload-artifact@v4
         with:
           name: GestionnaireConfig-win-x64
@@ -88,3 +109,24 @@ jobs:
               --title "Gestionnaire de configuration $RELEASE_TAG" \
               --notes "Télécharger GestionnaireConfig.exe ci-dessous (Windows 64 bits, aucune installation requise)."
           gh release upload "$RELEASE_TAG" GestionnaireConfig.exe --clobber --repo "$GITHUB_REPOSITORY"
+
+  captures:
+    # Lancement manuel avec « captures » : images publiées dans une pré-release (téléchargeables sans compte)
+    if: inputs.captures
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: captures-tutoriel
+          path: captures
+      - name: Publication des captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view captures-tutoriel --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create captures-tutoriel --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+              --title "Captures du tutoriel" --notes "Captures d'écran générées automatiquement pour docs/TUTORIEL.md."
+          gh release upload captures-tutoriel captures/*.png --clobber --repo "$GITHUB_REPOSITORY"

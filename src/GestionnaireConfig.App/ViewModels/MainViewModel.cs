@@ -49,6 +49,15 @@ public sealed partial class MainViewModel : ObservableObject
         _checkPassedUtc is { } t && DateTime.UtcNow - t < Validity &&
         Current is not null && _checkedSnapshot == Snapshot(Current);
 
+    /// <summary>Captures du tutoriel uniquement : état « Check réussi » sans exécuter les contrôles.</summary>
+    internal void MarkCheckPassedForCaptures()
+    {
+        if (Current is null) return;
+        _checkPassedUtc = DateTime.UtcNow;
+        _checkedSnapshot = Snapshot(Current);
+        RefreshLaunchState();
+    }
+
     private void InvalidateCheck()
     {
         _checkPassedUtc = null;
