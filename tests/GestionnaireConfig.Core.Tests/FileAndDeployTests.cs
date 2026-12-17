@@ -112,6 +112,8 @@ public class DeployServiceTests
             Directory.CreateDirectory(T.Sub("drive", "apk"));
             AxmlBuilder.WriteApk(T.Sub("drive", "apk", "space-1.5.apk"), "com.studio.space");
             S.Builds.Add(new BuildVersion { Experience = "Space", Version = "1.5", DriveFolder = T.Sub("drive", "apk"), ApkName = "space-1.5.apk" });
+            AxmlBuilder.WriteApk(T.Sub("drive", "apk", "daemon-1.2.apk"), "com.LucidRealities.Daemon");
+            S.Daemons.Add(new BuildVersion { Version = "1.2", DriveFolder = T.Sub("drive", "apk"), ApkName = "daemon-1.2.apk" });
             T.File("sources/cfg/game.ini", "ini"); T.File("sources/cfg/levels/l1.json", "l1");
             T.File("sources/cfg/config.global.json", GlobalJson);
             P = new Profile
@@ -271,6 +273,99 @@ public class DeployServiceTests
         var bytes = File.ReadAllBytes(f);
         Assert.Equal(0xEF, bytes[0]);
         Assert.Equal("{\"PackageVersion\":\"0.4.0-dev1\"}", System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3));
+    }
+
+    private static async Task<List<DeployStep>> RunDaemon(Env e, params AdbDevice[] devices)
+    {
+        var steps = new DeployService(e.S, e.Adb).BuildDaemonSteps(e.P, devices);
+        foreach (var s in steps) await s.RunAsync(default);
+        return steps;
+    }
+
+    private static readonly AdbDevice HeadsetA = new("A", "device", "Pico 4", "");
+
+    [Fact]
+    public async Task Daemon_InstallsInPlace_ThenGrantsRights_InOrder()
+    {
+        using var e = new Env();
+        e.P.DaemonVersion = "1.2";
+        var steps = await RunDaemon(e, HeadsetA);
+        Assert.All(steps, s => Assert.Equal(StepStatus.Success, s.Status));
+        Assert.Equal("com.LucidRealities.Daemon  (daemon-1.2.apk)", steps[0].Message);
+        Assert.Equal(
+        [
+            "install A daemon-1.2.apk",
+            "shell A dpm set-device-owner com.LucidRealities.Daemon/com.lucidrealities.daemon.DaemonAdminReceiver",
+            "shell A appops set com.LucidRealities.Daemon SYSTEM_ALERT_WINDOW allow",
+            "shell A appops set com.LucidRealities.Daemon GET_USAGE_STATS allow",
+            "shell A settings put secure accessibility_enabled 1",
+            "shell A settings put secure enabled_accessibility_services com.LucidRealities.Daemon/com.lucidrealities.daemon.DaemonAccessibilityService",
+        ], e.Adb.Log);   // pas de désinstallation : un « device owner » ne peut pas l'être
+    }
+
+    [Fact]
+    public async Task Daemon_DeviceOwnerFails_IsOnlyWarning()
+    {
+        using var e = new Env();
+        e.P.DaemonVersion = "1.2";
+        e.Adb.ShellFailures["set-device-owner"] = "java.lang.IllegalStateException: Not allowed to set the device owner because there are already some accounts";
+        var steps = await RunDaemon(e, HeadsetA);
+        Assert.Equal(StepStatus.Warning, steps[^1].Status);
+        Assert.Contains("4/5", steps[^1].Message);
+    }
+
+    [Fact]
+    public async Task Daemon_RequiredRightFails_IsError()
+    {
+        using var e = new Env();
+        e.P.DaemonVersion = "1.2";
+        e.Adb.ShellFailures["GET_USAGE_STATS"] = "Error: Unknown operation";
+        var steps = await RunDaemon(e, HeadsetA);
+        Assert.Equal(StepStatus.Error, steps[^1].Status);
+        Assert.Contains("GET_USAGE_STATS", steps[^1].Message);
+        Assert.Contains(e.Adb.Log, l => l.Contains("enabled_accessibility_services"));   // les autres commandes sont quand même passées
+    }
+
+    [Fact]
+    public async Task Daemon_UpdateRefused_UninstallsThenReinstalls()
+    {
+        using var e = new Env();
+        e.P.DaemonVersion = "1.2";
+        e.Adb.Installed.Add("A/com.LucidRealities.Daemon");
+        e.Adb.FailInstallTimes = 1;
+        var steps = await RunDaemon(e, HeadsetA);
+        Assert.Equal(StepStatus.Warning, steps[1].Status);
+        Assert.Equal(["uninstall A com.LucidRealities.Daemon", "install A daemon-1.2.apk"], e.Adb.Log.Take(2));
+    }
+
+    [Fact]
+    public async Task Daemon_UpdateRefused_AndDeviceOwnerBlocksUninstall_ClearError()
+    {
+        using var e = new Env();
+        e.P.DaemonVersion = "1.2";
+        e.Adb.Installed.Add("A/com.LucidRealities.Daemon");
+        e.Adb.FailInstallTimes = 1;
+        e.Adb.FailUninstall = true;
+        var steps = await RunDaemon(e, HeadsetA);
+        Assert.Equal(StepStatus.Error, steps[1].Status);
+        Assert.Contains("device owner", steps[1].Message);
+        Assert.Equal(StepStatus.Error, steps[2].Status);   // droits non tentés
+        Assert.DoesNotContain(e.Adb.Log, l => l.StartsWith("shell"));
+    }
+
+    [Fact]
+    public void Daemon_NoVersionInProfile_Skipped()
+    {
+        using var e = new Env();
+        var steps = new DeployService(e.S, e.Adb).BuildDaemonSteps(e.P, [HeadsetA]);
+        Assert.Equal(StepStatus.Skipped, Assert.Single(steps).Status);
+    }
+
+    [Fact]
+    public void DaemonCommand_StripsAdbShellPrefix()
+    {
+        Assert.Equal("appops set x Y allow", new DaemonCommand { Command = "  adb shell appops set x Y allow" }.ShellCommand);
+        Assert.Equal("settings put secure a 1", new DaemonCommand { Command = "settings put secure a 1" }.ShellCommand);
     }
 
     [Fact]

@@ -47,6 +47,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<string> _checkInVersions = [];
     [ObservableProperty] private IReadOnlyList<string> _serverVersions = [];
     [ObservableProperty] private IReadOnlyList<string> _buildVersions = [];
+    [ObservableProperty] private IReadOnlyList<string> _daemonVersions = [];
 
     // ---- Profil courant ----
     [ObservableProperty]
@@ -136,6 +137,8 @@ public sealed partial class MainViewModel : ObservableObject
         CheckInVersions = With(Settings.CheckIn.Versions.Select(v => v.Version), p?.CheckInVersion);
         ServerVersions = With(Settings.Server.Versions.Select(v => v.Version), p?.ServerVersion);
         BuildVersions = BuildList(p?.Experience, p?.BuildVersion);
+        // "" en tête : permet de ne pas installer de daemon
+        DaemonVersions = ["", .. With(Settings.Daemons.Select(d => d.Version), p?.DaemonVersion)];
     }
 
     private IReadOnlyList<string> BuildList(string? experience, string? current) =>
@@ -396,23 +399,32 @@ public sealed partial class MainViewModel : ObservableObject
                 pcOk &= await step.RunAsync(ct);
             }
 
-            // 3. Casques
-            if (all || stage == DeployStage.Headsets)
+            // 3. Casques : build de l'expérience puis daemon, sur les casques choisis dans la fenêtre
+            var withBuild = all || stage == DeployStage.Headsets;
+            var withDaemon = (all || stage == DeployStage.Daemon) && !string.IsNullOrWhiteSpace(profile.DaemonVersion);
+            if (stage == DeployStage.Daemon && !withDaemon)
+                Steps.Add(DeployStep.Done("Daemon", StepStatus.Skipped, "Aucune version de daemon choisie dans le profil."));
+            if (withBuild || withDaemon)
             {
                 var adb = new AdbClient(settings.AdbPath, settings.AdbInstallOptions);
-                var hvm = new HeadsetViewModel(adb, profile, settings);
+                var hvm = new HeadsetViewModel(adb, profile, settings, withBuild, withDaemon);
                 var hw = new HeadsetWindow { DataContext = hvm, Owner = Application.Current.MainWindow };
                 hw.ShowDialog();
                 if (hvm.Result is { Count: > 0 } devices)
                 {
-                    foreach (var step in deploy.BuildInstallSteps(profile, devices))
+                    var headsetSteps = new List<DeployStep>();
+                    if (withBuild) headsetSteps.AddRange(deploy.BuildInstallSteps(profile, devices));
+                    if (withDaemon) headsetSteps.AddRange(deploy.BuildDaemonSteps(profile, devices));
+                    foreach (var step in headsetSteps)
                     {
                         Steps.Add(step);
-                        await step.RunAsync(ct);
+                        if (step.Execute is not null) await step.RunAsync(ct);
                     }
                 }
                 else Steps.Add(DeployStep.Done("Installation sur les casques", StepStatus.Skipped, "Étape ignorée."));
             }
+            else if (all)
+                Steps.Add(DeployStep.Done("Daemon", StepStatus.Skipped, "Aucune version de daemon choisie dans le profil."));
 
             // 4. Bilan
             var errors = Steps.Count(s => s.Status == StepStatus.Error);

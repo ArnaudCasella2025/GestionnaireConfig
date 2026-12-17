@@ -71,6 +71,20 @@ public class AdbClientTests
     }
 
     [Fact]
+    public async Task Shell_PassesCommand_AndDetectsErrorInOutput()
+    {
+        var runner = new FakeRunner { Handler = _ => new ProcessResult(0, "", "") };
+        var adb = new AdbClient("adb", "", runner);
+        await adb.ShellAsync("S", "appops set com.x SYSTEM_ALERT_WINDOW allow");
+        Assert.Equal(["-s", "S", "shell", "appops set com.x SYSTEM_ALERT_WINDOW allow"], runner.Calls[0]);
+
+        runner.Handler = _ => new ProcessResult(0, "java.lang.IllegalStateException: Trying to set the device owner, but device owner is already set.", "");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => adb.ShellAsync("S", "dpm set-device-owner x/y"));
+        runner.Handler = _ => new ProcessResult(255, "", "error: device offline");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => adb.ShellAsync("S", "settings put secure a 1"));
+    }
+
+    [Fact]
     public async Task IsPackageInstalled_ExactMatchOnly()
     {
         var runner = new FakeRunner { Handler = _ => new ProcessResult(0, "package:com.a.app.extra\npackage:com.a.app\n", "") };
@@ -111,5 +125,23 @@ public class StoreTests
         Assert.Equal("Server.exe", l.Server.Versions[0].ExeName);
         Assert.Equal(ComponentKind.Build, l.CompatibilityRules[0].SourceComponent);
         Assert.Equal(Path.Combine(t.Path, "Profiles"), store.ResolveProfilesFolder(l));
+    }
+
+    [Fact]
+    public void Settings_DaemonCommands_DefaultsForOldFile_AndEditsKept()
+    {
+        using var t = new TempDir();
+        var store = new SettingsStore(t.Path);
+        File.WriteAllText(store.SettingsPath, "{ \"ConfigRoot\": \"C:\\\\cfg\" }");   // ancien fichier, sans daemon
+        var old = store.Load();
+        Assert.Equal(5, old.DaemonCommands.Count);
+        Assert.False(old.DaemonCommands[0].Required);
+
+        old.DaemonCommands.RemoveAt(0);
+        old.Daemons.Add(new BuildVersion { Version = "1.2", ApkName = "d.apk" });
+        store.Save(old);
+        var l = store.Load();
+        Assert.Equal(4, l.DaemonCommands.Count);   // la suppression n'est pas annulée par les valeurs par défaut
+        Assert.Equal("1.2", l.Daemons[0].Version);
     }
 }

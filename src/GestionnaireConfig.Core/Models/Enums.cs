@@ -12,7 +12,8 @@ public enum ComponentKind
     Monitoring,
     CheckIn,
     Server,
-    Build
+    Build,
+    Daemon
 }
 
 public enum VersionOperator
@@ -37,7 +38,8 @@ public enum DeployStage
     Monitoring,
     CheckIn,
     Server,
-    Headsets
+    Headsets,
+    Daemon
 }
 
 public static class EnumLabels
@@ -51,7 +53,8 @@ public static class EnumLabels
         DeployStage.Monitoring => "Monitoring uniquement",
         DeployStage.CheckIn => "Check-in uniquement",
         DeployStage.Server => "Serveur uniquement",
-        DeployStage.Headsets => "Casques (APK) uniquement",
+        DeployStage.Headsets => "Casques : build (APK) uniquement",
+        DeployStage.Daemon => "Casques : daemon uniquement",
         _ => stage.ToString()
     };
 
@@ -61,6 +64,7 @@ public static class EnumLabels
         ComponentKind.CheckIn => "Check-in",
         ComponentKind.Server => "Serveur",
         ComponentKind.Build => "Build",
+        ComponentKind.Daemon => "Daemon",
         _ => kind.ToString()
     };
 

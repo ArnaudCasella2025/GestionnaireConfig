@@ -26,12 +26,13 @@ Un profil contient :
 | Device | HTC ou PICO |
 | Monitoring / Check-in / Serveur | Version de chaque application PC |
 | Build (APK) | Version de l'APK de l'expérience sélectionnée (liste filtrée par expérience) |
+| Daemon | Version du daemon installé sur les casques après le build (vide = pas de daemon) |
 
 Modifier les champs puis **Enregistrer** (Ctrl+S). Le titre de la fenêtre affiche `*` tant que le profil n'est pas enregistré.
 
 ### Deploy
 La liste déroulante à gauche du bouton **Deploy** choisit ce qui est exécuté : **Tout déployer** (par défaut)
-ou une seule étape (Vérification des compatibilités, Venue, Configs, Monitoring, Check-in, Serveur, Casques),
+ou une seule étape (Vérification des compatibilités, Venue, Configs, Monitoring, Check-in, Serveur, Casques : build, Casques : daemon),
 pratique pour tester étape par étape. En mode « une étape », aucune confirmation de compatibilité n'est demandée
 et **Launch** ne s'active qu'après un « Tout déployer » réussi.
 
@@ -50,6 +51,13 @@ et **Launch** ne s'active qu'après un « Tout déployer » réussi.
    - **Installer** : lecture du nom de package dans l'APK (le champ Package des paramètres sert de secours si l'APK est illisible), désinstallation de l'app existante si présente,
      installation du nouvel APK, sur chaque casque sélectionné.
    - **Skip** : étape ignorée.
+6. **Daemon** (si une version est choisie dans le profil), sur les mêmes casques, après le build :
+   - installation de l'APK du daemon en **mise à jour sur place** (pas de désinstallation préalable : un daemon
+     « device owner » ne peut pas être désinstallé) ; si la mise à jour est refusée (signature différente…),
+     désinstallation puis réinstallation ;
+   - **droits** : les commandes `adb shell` de l'onglet *Daemon* des paramètres, dans l'ordre (device owner — facultatif —,
+     `appops` SYSTEM_ALERT_WINDOW et GET_USAGE_STATS, service d'accessibilité). Une commande obligatoire en échec = rouge,
+     une facultative = orange.
 
 Chaque étape s'affiche dans le **Journal** : vert = OK, rouge = erreur, orange = avertissement.
 Une étape en erreur n'arrête pas les suivantes (elles sont indépendantes).
@@ -69,6 +77,7 @@ Le dernier profil déployé est mémorisé : Launch reste disponible après red�
 | Configs | Dossier local racine des configs |
 | Monitoring / Check-in / Serveur | Dossier local cible + versions (version, dossier drive, nom de l'exe) |
 | Builds (APK casques) | Versions par expérience : dossier drive, nom de l'APK (« … » pour choisir le fichier), package Android (rempli automatiquement depuis l'APK, ou bouton « Lire » de la ligne) |
+| Daemon | Versions du daemon (dossier drive, APK, package) + liste des commandes de droits (`adb shell …`, obligatoire / facultative, modifiables, « Rétablir les commandes d'origine ») |
 | Compatibilité | Règles `SI [composant] [op] [version] ALORS [composant] doit être [op] [version]` |
 
 Exemples de règles :

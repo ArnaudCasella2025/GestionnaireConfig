@@ -17,14 +17,30 @@ public sealed partial class HeadsetViewModel : ObservableObject
 {
     private readonly IAdbClient _adb;
 
-    public HeadsetViewModel(IAdbClient adb, Profile profile, AppSettings settings)
+    public HeadsetViewModel(IAdbClient adb, Profile profile, AppSettings settings, bool withBuild = true, bool withDaemon = false)
     {
         _adb = adb;
-        var build = settings.FindBuild(profile.Experience, profile.BuildVersion);
-        BuildInfo = build is null
-            ? $"⚠ Aucun build « {profile.BuildVersion} » trouvé pour {profile.Experience} dans les paramètres."
-            : $"{profile.Experience} — build {build.Version}\n{build.ApkPath}";
-        HasBuild = build is not null;
+        var lines = new List<string>();
+        bool? buildOk = null, daemonOk = null;
+        if (withBuild)
+        {
+            var build = settings.FindBuild(profile.Experience, profile.BuildVersion);
+            lines.Add(build is null
+                ? $"⚠ Aucun build « {profile.BuildVersion} » trouvé pour {profile.Experience} dans les paramètres."
+                : $"{profile.Experience} — build {build.Version}\n{build.ApkPath}");
+            buildOk = build is not null;
+        }
+        if (withDaemon)
+        {
+            var daemon = settings.FindDaemon(profile.DaemonVersion);
+            lines.Add(daemon is null
+                ? $"⚠ Daemon « {profile.DaemonVersion} » absent des paramètres."
+                : $"Puis daemon {daemon.Version} + droits\n{daemon.ApkPath}");
+            daemonOk = daemon is not null;
+        }
+        BuildInfo = string.Join("\n\n", lines);
+        // Le build commande le bouton Installer ; un daemon mal configuré n'empêche pas d'installer le build (son étape sera en erreur).
+        HasBuild = buildOk ?? daemonOk ?? false;
     }
 
     public string BuildInfo { get; }

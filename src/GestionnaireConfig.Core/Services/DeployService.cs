@@ -181,4 +181,86 @@ public sealed class DeployService
         }
         return steps;
     }
+
+    /// <summary>
+    /// Étapes du daemon, après le build : lecture du package, puis pour chaque casque installation
+    /// (mise à jour sur place, sans désinstaller : un daemon « device owner » ne peut pas être désinstallé)
+    /// et ouverture des droits (commandes adb shell des paramètres).
+    /// </summary>
+    public List<DeployStep> BuildDaemonSteps(Profile profile, IEnumerable<AdbDevice> devices)
+    {
+        if (string.IsNullOrWhiteSpace(profile.DaemonVersion))
+            return [DeployStep.Done("Daemon", StepStatus.Skipped, "Aucune version de daemon choisie dans le profil : étape ignorée.")];
+
+        string? package = null;
+        string? apk = null;
+        var steps = new List<DeployStep>
+        {
+            new("Daemon : lecture du package", _ =>
+            {
+                var daemon = _settings.FindDaemon(profile.DaemonVersion)
+                             ?? throw new InvalidOperationException($"Daemon {profile.DaemonVersion} absent des paramètres.");
+                if (!File.Exists(daemon.ApkPath)) throw new FileNotFoundException($"APK du daemon introuvable : {daemon.ApkPath}");
+                apk = daemon.ApkPath;
+                (package, var note) = ResolvePackageName(daemon);
+                var msg = $"{package}  ({Path.GetFileName(apk)}){note}";
+                return Task.FromResult(note.Length > 0 ? StepOutcome.Warn(msg) : StepOutcome.Ok(msg));
+            })
+        };
+
+        var commands = _settings.DaemonCommands.Where(c => c.ShellCommand.Length > 0).ToList();
+        foreach (var d in devices)
+        {
+            var label = string.IsNullOrWhiteSpace(d.Model) ? d.Serial : $"{d.Model} [{d.Serial}]";
+            var installed = false;
+            steps.Add(new DeployStep($"Casque {label} : installation du daemon", async ct =>
+            {
+                if (apk is null || package is null) throw new InvalidOperationException("APK du daemon inconnu (étape précédente en erreur).");
+                InvalidOperationException first;
+                try
+                {
+                    await _adb.InstallAsync(d.Serial, apk, ct);
+                    installed = true;
+                    return StepOutcome.Ok($"{Path.GetFileName(apk)} installé.");
+                }
+                catch (InvalidOperationException ex) { first = ex; }
+                if (!await _adb.IsPackageInstalledAsync(d.Serial, package, ct)) throw first;
+                // Mise à jour refusée (signature différente, version plus ancienne…) : on désinstalle puis réinstalle.
+                try { await _adb.UninstallAsync(d.Serial, package, ct); }
+                catch (InvalidOperationException ex)
+                {
+                    throw new InvalidOperationException($"{first.Message} — et désinstallation impossible ({ex.Message}). " +
+                                                        "Si le daemon est « device owner », retirez-le d'abord (réinitialisation du casque ou dpm remove-active-admin).");
+                }
+                await _adb.InstallAsync(d.Serial, apk, ct);
+                installed = true;
+                return StepOutcome.Warn($"{Path.GetFileName(apk)} installé après désinstallation de l'ancienne version ({first.Message}).");
+            }));
+            steps.Add(new DeployStep($"Casque {label} : droits du daemon", async ct =>
+            {
+                if (!installed) throw new InvalidOperationException("Daemon non installé (étape précédente en erreur).");
+                if (commands.Count == 0) return StepOutcome.Warn("Aucune commande de droits configurée dans les paramètres.");
+                var failedRequired = new List<string>();
+                var failedOptional = new List<string>();
+                foreach (var c in commands)
+                {
+                    try { await _adb.ShellAsync(d.Serial, c.ShellCommand, ct); }
+                    catch (InvalidOperationException ex)
+                    {
+                        var line = $"{c.ShellCommand} → {ex.Message.Trim()}";
+                        (c.Required ? failedRequired : failedOptional).Add(line);
+                    }
+                }
+                var ok = commands.Count - failedRequired.Count - failedOptional.Count;
+                var summary = $"{ok}/{commands.Count} commande(s) réussie(s).";
+                if (failedRequired.Count > 0)
+                    throw new InvalidOperationException(summary + " Échec (obligatoire) : " + string.Join(" | ", failedRequired) +
+                        (failedOptional.Count > 0 ? " — Échec (facultatif) : " + string.Join(" | ", failedOptional) : ""));
+                if (failedOptional.Count > 0)
+                    return StepOutcome.Warn(summary + " Facultatif non appliqué : " + string.Join(" | ", failedOptional));
+                return StepOutcome.Ok(summary);
+            }));
+        }
+        return steps;
+    }
 }

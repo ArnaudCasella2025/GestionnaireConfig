@@ -24,12 +24,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ---- Remplissage automatique du package quand l'APK d'une ligne devient lisible ----
     private void HookBuilds(AppSettings settings)
     {
-        foreach (var b in settings.Builds) b.PropertyChanged += OnBuildChanged;
-        settings.Builds.CollectionChanged += (_, e) =>
+        foreach (var list in new[] { settings.Builds, settings.Daemons })
         {
-            foreach (var b in e.NewItems?.OfType<BuildVersion>() ?? []) b.PropertyChanged += OnBuildChanged;
-            foreach (var b in e.OldItems?.OfType<BuildVersion>() ?? []) b.PropertyChanged -= OnBuildChanged;
-        };
+            foreach (var b in list) b.PropertyChanged += OnBuildChanged;
+            list.CollectionChanged += (_, e) =>
+            {
+                foreach (var b in e.NewItems?.OfType<BuildVersion>() ?? []) b.PropertyChanged += OnBuildChanged;
+                foreach (var b in e.OldItems?.OfType<BuildVersion>() ?? []) b.PropertyChanged -= OnBuildChanged;
+            };
+        }
     }
 
     private void OnBuildChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -62,6 +65,47 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private ExperienceDefinition? _selectedExperience;
     [ObservableProperty] private BuildVersion? _selectedBuild;
     [ObservableProperty] private CompatibilityRule? _selectedRule;
+    [ObservableProperty] private BuildVersion? _selectedDaemon;
+    [ObservableProperty] private DaemonCommand? _selectedDaemonCommand;
+
+    [RelayCommand]
+    private void AddDaemonVersion()
+    {
+        var d = new BuildVersion();
+        Settings.Daemons.Add(d);
+        SelectedDaemon = d;
+    }
+
+    [RelayCommand]
+    private void RemoveDaemonVersion()
+    {
+        if (SelectedDaemon is not null) Settings.Daemons.Remove(SelectedDaemon);
+    }
+
+    [RelayCommand]
+    private void AddDaemonRight()
+    {
+        var c = new DaemonCommand();
+        Settings.DaemonCommands.Add(c);
+        SelectedDaemonCommand = c;
+    }
+
+    [RelayCommand]
+    private void RemoveDaemonRight()
+    {
+        if (SelectedDaemonCommand is not null) Settings.DaemonCommands.Remove(SelectedDaemonCommand);
+    }
+
+    [RelayCommand]
+    private void ResetDaemonRights()
+    {
+        if (!Dialogs.Confirm("Remplacer la liste des commandes par celle d'origine (device owner, appops, accessibilité) ?")) return;
+        Settings.DaemonCommands.Clear();
+        foreach (var c in DaemonCommand.Defaults()) Settings.DaemonCommands.Add(c);
+    }
+
+    private static string Describe(BuildVersion b) =>
+        string.IsNullOrWhiteSpace(b.Experience) ? $"Version {b.Version}" : $"Build {b.Experience} {b.Version}";
 
     [RelayCommand]
     private void AddExperience()
@@ -101,10 +145,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void ReadPackage(BuildVersion? build)
     {
         if (build is null) return;
-        SelectedBuild = build;
+        Select(build);
         var error = TryFillPackage(build);
         if (error is not null)
-            Dialogs.Error($"Build {build.Experience} {build.Version} : {error}", "Lecture du package");
+            Dialogs.Error($"{Describe(build)} : {error}", "Lecture du package");
     }
 
     /// <summary>Bouton « … » d'une ligne : choix du fichier .apk (emplacement + nom + package).</summary>
@@ -112,7 +156,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void PickApk(BuildVersion? build)
     {
         if (build is null) return;
-        SelectedBuild = build;
+        Select(build);
         var file = Dialogs.PickFile(string.IsNullOrWhiteSpace(build.ApkName) ? build.DriveFolder : build.ApkPath,
             "APK Android (*.apk)|*.apk", "Choisir l'APK");
         if (file is null) return;
@@ -120,6 +164,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         build.ApkName = System.IO.Path.GetFileName(file);   // déclenche la lecture du package
         var error = TryFillPackage(build);
         if (error is not null) Dialogs.Error($"APK sélectionné, mais package illisible : {error}\nVous pouvez saisir le package à la main.", "Lecture du package");
+    }
+
+    private void Select(BuildVersion b)
+    {
+        if (Settings.Daemons.Contains(b)) SelectedDaemon = b; else SelectedBuild = b;
     }
 
     [RelayCommand]

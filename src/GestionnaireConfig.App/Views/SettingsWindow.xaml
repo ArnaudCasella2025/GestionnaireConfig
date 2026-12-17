@@ -202,6 +202,93 @@
                 </DockPanel>
             </TabItem>
 
+            <!-- Daemon -->
+            <TabItem Header="Daemon">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*" MinHeight="120"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*" MinHeight="120"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Hint}"
+                               Text="Versions du daemon, installé sur les casques après le build de l'expérience (mise à jour sur place, sans désinstallation préalable). « … » choisit le fichier .apk ; le Package est lu automatiquement ou avec « Lire »."/>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Daemons}" SelectedItem="{Binding DataContext.SelectedDaemon, ElementName=Win}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="30">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Version" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Margin="2" Text="{Binding Version, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Emplacement sur le drive" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><c:PathBox Margin="2" IsFolder="True" Path="{Binding DriveFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Nom de l'APK" Width="220">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="2">
+                                            <Button DockPanel.Dock="Right" Content="…" MinWidth="30" Padding="6,0" Margin="4,0,0,0"
+                                                    ToolTip="Choisir le fichier .apk (remplit aussi l'emplacement et le package)"
+                                                    Command="{Binding DataContext.PickApkCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <TextBox Text="{Binding ApkName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Package" Width="250">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="2">
+                                            <Button DockPanel.Dock="Right" Content="Lire" MinWidth="44" Padding="6,0" Margin="4,0,0,0"
+                                                    ToolTip="Lire le package dans l'APK de cette ligne"
+                                                    Command="{Binding DataContext.ReadPackageCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <TextBox Text="{Binding PackageOverride, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Ajouter une version" Command="{Binding DataContext.AddDaemonVersionCommand, ElementName=Win}"/>
+                        <Button Content="Supprimer" Command="{Binding DataContext.RemoveDaemonVersionCommand, ElementName=Win}"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="3" Style="{StaticResource Hint}" Margin="0,16,0,6"
+                               Text="Droits accordés sur chaque casque après l'installation, dans cet ordre (commandes « adb shell », le préfixe « adb shell » est facultatif). Une commande obligatoire en échec met l'étape en rouge ; une facultative (ex. device owner, refusé si un compte est déjà présent sur le casque) en orange."/>
+                    <DataGrid Grid.Row="4" ItemsSource="{Binding DaemonCommands}" SelectedItem="{Binding DataContext.SelectedDaemonCommand, ElementName=Win}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" RowHeight="30">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Obligatoire" Width="90">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  IsChecked="{Binding Required, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Commande (adb shell …)" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBox Margin="2" FontFamily="Consolas" Text="{Binding Command, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Ajouter une commande" Command="{Binding DataContext.AddDaemonRightCommand, ElementName=Win}"/>
+                        <Button Content="Supprimer" Command="{Binding DataContext.RemoveDaemonRightCommand, ElementName=Win}"/>
+                        <Button Content="Rétablir les commandes d'origine" Command="{Binding DataContext.ResetDaemonRightsCommand, ElementName=Win}"/>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
             <!-- Compatibilité -->
             <TabItem Header="Compatibilité">
                 <DockPanel Margin="10">

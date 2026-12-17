@@ -39,6 +39,7 @@ public static class SmokeTest
         public Task<bool> IsPackageInstalledAsync(string s, string p, CancellationToken ct = default) => Task.FromResult(false);
         public Task UninstallAsync(string s, string p, CancellationToken ct = default) => Task.CompletedTask;
         public Task InstallAsync(string s, string a, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<string> ShellAsync(string s, string c, CancellationToken ct = default) => Task.FromResult("");
     }
 
     public static int Run(string outputFolder)
@@ -64,7 +65,7 @@ public static class SmokeTest
             {
                 Name = "Salle Paris", Experience = "Space Mission", Device = DeviceType.PICO,
                 VenueSourceFile = @"D:\Venues\paris.json", ConfigSourceFolder = @"D:\Configs\Paris",
-                MonitoringVersion = "2.1.0", CheckInVersion = "1.4", ServerVersion = "3.0.2", BuildVersion = "1.5"
+                MonitoringVersion = "2.1.0", CheckInVersion = "1.4", ServerVersion = "3.0.2", BuildVersion = "1.5", DaemonVersion = "1.2"
             };
             new ProfileStore(store.ResolveProfilesFolder(settings)).Save(profile);
             new ProfileStore(store.ResolveProfilesFolder(settings)).Save(new Profile { Name = "Salle Lyon", Device = DeviceType.HTC });
@@ -102,7 +103,7 @@ public static class SmokeTest
             vm.Steps.Add(DeployStep.Done("Monitoring", StepStatus.Error, @"Dossier drive introuvable : G:\Drive\Monitoring\2.1.0"));
             vm.Steps.Add(new DeployStep("Check-in") { Status = StepStatus.Running, Message = "En cours…" });
             Pump();
-            Check(vm.DeployStages.Count == 8 && vm.SelectedDeployStage == DeployStage.All, "liste des étapes de Deploy", errors);
+            Check(vm.DeployStages.Count == 9 && vm.SelectedDeployStage == DeployStage.All, "liste des étapes de Deploy", errors);
             var stageCombo = FindAll<ComboBox>(main).FirstOrDefault(c => c.ItemsSource == vm.DeployStages);
             if (stageCombo is null) errors.Add("Échec : liste des étapes introuvable à côté de Deploy");
             else
@@ -160,7 +161,9 @@ public static class SmokeTest
             sw.Close();
 
             // Popup casques
-            var hvm = new HeadsetViewModel(new DemoAdb(), profile, settings);
+            Check(vm.DaemonVersions.SequenceEqual(["", "1.2", "1.1"]), $"liste des daemons du profil ({string.Join("|", vm.DaemonVersions)})", errors);
+            var hvm = new HeadsetViewModel(new DemoAdb(), profile, settings, withBuild: true, withDaemon: true);
+            Check(hvm.BuildInfo.Contains("daemon 1.2"), "fenêtre casques : daemon annoncé", errors);
             var hw = new HeadsetWindow { DataContext = hvm, Owner = main };
             hw.Show();
             Pump(); Thread.Sleep(300); Pump();
@@ -317,6 +320,8 @@ public static class SmokeTest
         s.Builds.Add(new BuildVersion { Experience = "Space Mission", Version = "1.5", DriveFolder = @"G:\Drive\Builds\Space", ApkName = "space-1.5.apk" });
         s.Builds.Add(new BuildVersion { Experience = "Space Mission", Version = "1.6", DriveFolder = @"G:\Drive\Builds\Space", ApkName = "space-1.6.apk" });
         s.Builds.Add(new BuildVersion { Experience = "Jungle", Version = "2.0", DriveFolder = @"G:\Drive\Builds\Jungle", ApkName = "jungle.apk" });
+        s.Daemons.Add(new BuildVersion { Version = "1.1", DriveFolder = @"G:\Drive\Daemon\1.1", ApkName = "daemon.apk", PackageOverride = "com.LucidRealities.Daemon" });
+        s.Daemons.Add(new BuildVersion { Version = "1.2", DriveFolder = @"G:\Drive\Daemon\1.2", ApkName = "daemon.apk", PackageOverride = "com.LucidRealities.Daemon" });
         s.CompatibilityRules.Add(new CompatibilityRule
         {
             SourceComponent = ComponentKind.Monitoring, SourceOperator = VersionOperator.GreaterOrEqual, SourceVersion = "2.1",

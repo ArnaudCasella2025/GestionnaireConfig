@@ -19,6 +19,8 @@ public interface IAdbClient
     Task<bool> IsPackageInstalledAsync(string serial, string package, CancellationToken ct = default);
     Task UninstallAsync(string serial, string package, CancellationToken ct = default);
     Task InstallAsync(string serial, string apkPath, CancellationToken ct = default);
+    /// <summary>« adb shell &lt;command&gt; » ; lève une exception si la commande échoue.</summary>
+    Task<string> ShellAsync(string serial, string command, CancellationToken ct = default);
 }
 
 public sealed class AdbClient : IAdbClient
@@ -83,4 +85,21 @@ public sealed class AdbClient : IAdbClient
         if (r.ExitCode != 0 || !r.Output.Contains("Success", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Échec de l'installation : {r.Output}");
     }
+
+    public async Task<string> ShellAsync(string serial, string command, CancellationToken ct = default)
+    {
+        var r = await Run(TimeSpan.FromMinutes(1), ct, "-s", serial, "shell", command);
+        if (r.ExitCode != 0 || LooksLikeShellError(r.Output))
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(r.Output) ? $"code de sortie {r.ExitCode}" : r.Output);
+        return r.Output;
+    }
+
+    /// <summary>Certaines commandes (dpm, appops, settings) signalent l'erreur dans la sortie, parfois avec un code 0.</summary>
+    public static bool LooksLikeShellError(string output) =>
+        output.Contains("Exception", StringComparison.Ordinal) ||
+        output.Contains("Error:", StringComparison.OrdinalIgnoreCase) ||
+        output.Contains("Failure", StringComparison.Ordinal) ||
+        output.Contains("Unknown command", StringComparison.OrdinalIgnoreCase) ||
+        output.Contains("not found", StringComparison.OrdinalIgnoreCase) ||
+        output.Contains("Permission denied", StringComparison.OrdinalIgnoreCase);
 }

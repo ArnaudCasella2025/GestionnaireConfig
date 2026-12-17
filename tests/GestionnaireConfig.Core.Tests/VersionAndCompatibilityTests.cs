@@ -105,6 +105,24 @@ public class CompatibilityCheckerTests
     public void Compatible_NoWarning() => Assert.Empty(CompatibilityChecker.Check(P("Space", "2.1", "3.0"), Settings()));
 
     [Fact]
+    public void Daemon_RuleAndExistence()
+    {
+        var s = Settings();
+        s.Daemons.Add(new BuildVersion { Version = "1.2" });
+        s.CompatibilityRules.Add(new CompatibilityRule
+        {
+            SourceComponent = ComponentKind.Server, SourceOperator = VersionOperator.GreaterOrEqual, SourceVersion = "3.0",
+            TargetComponent = ComponentKind.Daemon, TargetOperator = VersionOperator.GreaterOrEqual, TargetVersion = "1.3"
+        });
+        var p = P("Space", "2.1", "3.0");
+        Assert.Contains("Daemon : aucune version sélectionnée", Assert.Single(CompatibilityChecker.Check(p, s)));
+        p.DaemonVersion = "1.2";
+        Assert.Contains("Serveur 3.0 requiert Daemon ≥ 1.3", Assert.Single(CompatibilityChecker.Check(p, s)));
+        p.DaemonVersion = "9.9";
+        Assert.Contains(CompatibilityChecker.Check(p, s), w => w.Contains("9.9 n'existe pas"));
+    }
+
+    [Fact]
     public void MinimumServerVersion_Warns()
     {
         var w = Assert.Single(CompatibilityChecker.Check(P("Space", "2.1", "2.5"), Settings()));

@@ -57,6 +57,38 @@ public sealed class BuildVersion : Observable
     public string ApkPath => Path.Combine(DriveFolder, ApkName);
 }
 
+/// <summary>Commande « adb shell … » exécutée sur chaque casque après l'installation du daemon.</summary>
+public sealed class DaemonCommand : Observable
+{
+    private bool _required = true;
+    private string _command = "";
+
+    /// <summary>Obligatoire : un échec met l'étape en erreur (sinon simple avertissement).</summary>
+    public bool Required { get => _required; set => Set(ref _required, value); }
+    /// <summary>Commande passée à « adb shell » (le préfixe « adb shell » éventuel est ignoré).</summary>
+    public string Command { get => _command; set => Set(ref _command, value ?? ""); }
+
+    public string ShellCommand
+    {
+        get
+        {
+            var c = Command.Trim();
+            if (c.StartsWith("adb ", StringComparison.OrdinalIgnoreCase)) c = c[4..].TrimStart();
+            if (c.StartsWith("shell ", StringComparison.OrdinalIgnoreCase)) c = c[6..].TrimStart();
+            return c;
+        }
+    }
+
+    public static List<DaemonCommand> Defaults() =>
+    [
+        new() { Required = false, Command = "dpm set-device-owner com.LucidRealities.Daemon/com.lucidrealities.daemon.DaemonAdminReceiver" },
+        new() { Command = "appops set com.LucidRealities.Daemon SYSTEM_ALERT_WINDOW allow" },
+        new() { Command = "appops set com.LucidRealities.Daemon GET_USAGE_STATS allow" },
+        new() { Command = "settings put secure accessibility_enabled 1" },
+        new() { Command = "settings put secure enabled_accessibility_services com.LucidRealities.Daemon/com.lucidrealities.daemon.DaemonAccessibilityService" },
+    ];
+}
+
 /// <summary>
 /// Règle : SI [Composant source] [op] [version] ALORS [Composant cible] doit être [op] [version].
 /// Pour un composant Build, l'expérience peut être précisée (vide = toutes).
@@ -130,6 +162,14 @@ public sealed class AppSettings : Observable
 
     public ObservableCollection<BuildVersion> Builds { get; set; } = new();
     public ObservableCollection<CompatibilityRule> CompatibilityRules { get; set; } = new();
+
+    /// <summary>Versions du daemon (APK commun à toutes les expériences ; la colonne Expérience n'est pas utilisée).</summary>
+    public ObservableCollection<BuildVersion> Daemons { get; set; } = new();
+    /// <summary>Droits accordés au daemon sur chaque casque, après son installation.</summary>
+    public ObservableCollection<DaemonCommand> DaemonCommands { get; set; } = new(DaemonCommand.Defaults());
+
+    public BuildVersion? FindDaemon(string? version) =>
+        Daemons.FirstOrDefault(d => string.Equals(d.Version.Trim(), version?.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Nom du dernier profil déployé avec succès (pour activer "Launch" au redémarrage).</summary>
     public string LastDeployedProfile { get => _lastDeployedProfile; set => Set(ref _lastDeployedProfile, value ?? ""); }

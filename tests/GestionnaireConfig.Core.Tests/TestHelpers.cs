@@ -112,15 +112,31 @@ public sealed class FakeAdb : IAdbClient
         Task.FromResult(Installed.Contains(serial + "/" + package));
     public Task UninstallAsync(string serial, string package, CancellationToken ct = default)
     {
+        if (FailUninstall) throw new InvalidOperationException("Échec de la désinstallation : DELETE_FAILED_DEVICE_POLICY_MANAGER");
         Log.Add($"uninstall {serial} {package}");
         Installed.Remove(serial + "/" + package);
         return Task.CompletedTask;
     }
+    /// <summary>Nombre d'échecs d'installation à simuler avant de réussir (ex. 1 = la mise à jour sur place est refusée).</summary>
+    public int FailInstallTimes { get; set; }
+    public bool FailUninstall { get; set; }
+    /// <summary>Commandes shell qui échouent (sous-chaîne → message).</summary>
+    public Dictionary<string, string> ShellFailures { get; } = new();
+
     public Task InstallAsync(string serial, string apkPath, CancellationToken ct = default)
     {
         if (FailInstall) throw new InvalidOperationException("Échec de l'installation : INSTALL_FAILED_INSUFFICIENT_STORAGE");
+        if (FailInstallTimes > 0) { FailInstallTimes--; throw new InvalidOperationException("Échec de l'installation : INSTALL_FAILED_UPDATE_INCOMPATIBLE"); }
         Log.Add($"install {serial} {System.IO.Path.GetFileName(apkPath)}");
         return Task.CompletedTask;
+    }
+
+    public Task<string> ShellAsync(string serial, string command, CancellationToken ct = default)
+    {
+        Log.Add($"shell {serial} {command}");
+        var fail = ShellFailures.FirstOrDefault(f => command.Contains(f.Key));
+        if (fail.Key is not null) throw new InvalidOperationException(fail.Value);
+        return Task.FromResult("");
     }
 }
 

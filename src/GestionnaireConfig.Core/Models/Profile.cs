@@ -12,6 +12,7 @@ public sealed class Profile : Observable
     private string _checkInVersion = "";
     private string _serverVersion = "";
     private string _buildVersion = "";
+    private string _daemonVersion = "";
 
     public string Name { get => _name; set => Set(ref _name, value ?? ""); }
 
@@ -33,12 +34,16 @@ public sealed class Profile : Observable
     /// <summary>Version du build (APK) de l'expérience sélectionnée.</summary>
     public string BuildVersion { get => _buildVersion; set => Set(ref _buildVersion, value ?? ""); }
 
+    /// <summary>Version du daemon (APK installé sur les casques après le build).</summary>
+    public string DaemonVersion { get => _daemonVersion; set => Set(ref _daemonVersion, value ?? ""); }
+
     public string? GetVersion(ComponentKind kind) => kind switch
     {
         ComponentKind.Monitoring => MonitoringVersion,
         ComponentKind.CheckIn => CheckInVersion,
         ComponentKind.Server => ServerVersion,
         ComponentKind.Build => BuildVersion,
+        ComponentKind.Daemon => DaemonVersion,
         _ => null
     };
 }

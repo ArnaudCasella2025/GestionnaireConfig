@@ -84,6 +84,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <TextBlock Style="{StaticResource FieldLabel}" Text="Nom"/>
@@ -110,6 +111,10 @@
                             <ComboBox Grid.Row="5" Grid.Column="1" Margin="0,4" ItemsSource="{Binding ServerVersions}" SelectedItem="{Binding Current.ServerVersion}"/>
                             <TextBlock Grid.Row="5" Grid.Column="3" Style="{StaticResource FieldLabel}" Text="Build (APK)"/>
                             <ComboBox Grid.Row="5" Grid.Column="4" Margin="0,4" ItemsSource="{Binding BuildVersions}" SelectedItem="{Binding Current.BuildVersion}"/>
+
+                            <TextBlock Grid.Row="6" Grid.Column="3" Style="{StaticResource FieldLabel}" Text="Daemon"/>
+                            <ComboBox Grid.Row="6" Grid.Column="4" Margin="0,4" ItemsSource="{Binding DaemonVersions}" SelectedItem="{Binding Current.DaemonVersion}"
+                                      ToolTip="Installé sur les casques après le build (vide = pas de daemon)"/>
                         </Grid>
                     </Grid>
                 </GroupBox>
