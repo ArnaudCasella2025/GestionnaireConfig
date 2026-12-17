@@ -128,6 +128,10 @@
                 <!-- Actions -->
                 <!-- Grille : le texte d'info se tronque, jamais les boutons -->
                 <Grid Grid.Row="1" Margin="0,0,0,8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
@@ -150,13 +154,27 @@
                             ToolTip="Disponible après un Check réussi, pendant la durée définie dans les paramètres."/>
                     <Button Grid.Column="4" Content="Annuler" Command="{Binding CancelCommand}"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="5" Text="{Binding DeployedInfo}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeployedInfo}" VerticalAlignment="Center" Foreground="#555" Margin="8,0"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" Text="{Binding DeployedInfo}" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding DeployedInfo}" Margin="2,6,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#666"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCheckValid}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource Ok}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </Grid>
 
                 <!-- Journal -->
                 <GroupBox Grid.Row="2" Header="Journal" Margin="0" Background="White">
-                    <ListBox ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepTemplate}" BorderThickness="0"
-                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepTemplate}" Margin="2,4"/>
+                    </ScrollViewer>
                 </GroupBox>
             </Grid>
         </Grid>

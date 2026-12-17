@@ -1,7 +1,7 @@
 <Window x:Class="GestionnaireConfig.App.Views.HeadsetWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Installation sur les casques" Width="720" Height="480" MinWidth="500" MinHeight="320"
+        Title="Installation sur les casques" Width="860" Height="480" MinWidth="500" MinHeight="320"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Loaded="OnLoaded">
     <DockPanel Margin="14">
         <TextBlock DockPanel.Dock="Top" Text="{Binding BuildInfo}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,10"/>

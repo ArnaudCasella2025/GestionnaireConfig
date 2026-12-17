@@ -69,7 +69,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         LaunchCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(DeployedInfo));
+        OnPropertyChanged(nameof(IsCheckValid));
     }
+
+    public bool IsCheckValid => CheckIsValid;
 
     /// <summary>Texte à côté des boutons : état du Check / temps restant pour Launch.</summary>
     public string LaunchInfo
