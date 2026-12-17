@@ -3,6 +3,12 @@ using System.Text;
 
 namespace GestionnaireConfig.Core.Services;
 
+public sealed record ApkInfo(string Package, string? VersionName, long? VersionCode)
+{
+    public string VersionLabel => VersionName is null && VersionCode is null ? "version inconnue"
+        : $"{VersionName ?? "?"}{(VersionCode is null ? "" : $" (code {VersionCode})")}";
+}
+
 /// <summary>
 /// Lit le nom de package d'un APK sans outil externe (aapt) : parse le
 /// AndroidManifest.xml binaire (format AXML) contenu dans l'archive.
@@ -15,7 +21,10 @@ public static class ApkReader
     private const uint Utf8Flag = 0x100;
     private const byte TypeString = 0x03;
 
-    public static string ReadPackageName(string apkPath)
+    public static string ReadPackageName(string apkPath) => ReadInfo(apkPath).Package;
+
+    /// <summary>Package, versionName et versionCode lus dans le manifeste de l'APK.</summary>
+    public static ApkInfo ReadInfo(string apkPath)
     {
         if (!File.Exists(apkPath)) throw new FileNotFoundException($"APK introuvable : {apkPath}");
         using var zip = ZipFile.OpenRead(apkPath);
@@ -24,16 +33,25 @@ public static class ApkReader
         using var s = entry.Open();
         using var ms = new MemoryStream();
         s.CopyTo(ms);
-        return ReadPackageNameFromManifest(ms.ToArray());
+        return ReadInfoFromManifest(ms.ToArray());
     }
 
-    public static string ReadPackageNameFromManifest(byte[] data)
+    public static string ReadPackageNameFromManifest(byte[] data) => ReadInfoFromManifest(data).Package;
+
+    private const ushort ResXmlResourceMapType = 0x0180;
+    private const byte TypeIntDec = 0x10;
+    private const byte TypeIntHex = 0x11;
+    private const int AttrVersionCode = 0x0101021b;
+    private const int AttrVersionName = 0x0101021c;
+
+    public static ApkInfo ReadInfoFromManifest(byte[] data)
     {
         if (data.Length < 8 || BitConverter.ToUInt16(data, 0) != ResXmlType)
             throw new InvalidDataException("Manifeste binaire invalide.");
 
         int pos = BitConverter.ToUInt16(data, 2); // taille de l'en-tête XML
         string[] strings = [];
+        int[] resIds = [];
         while (pos + 8 <= data.Length)
         {
             var type = BitConverter.ToUInt16(data, pos);
@@ -42,6 +60,12 @@ public static class ApkReader
 
             if (type == ResStringPoolType)
                 strings = ReadStringPool(data, pos);
+            else if (type == ResXmlResourceMapType)
+            {
+                var hs = BitConverter.ToUInt16(data, pos + 2);
+                resIds = new int[(chunkSize - hs) / 4];
+                for (var i = 0; i < resIds.Length; i++) resIds[i] = BitConverter.ToInt32(data, pos + hs + i * 4);
+            }
             else if (type == ResXmlStartElementType)
             {
                 var headerSize = BitConverter.ToUInt16(data, pos + 2);
@@ -52,18 +76,28 @@ public static class ApkReader
                 var attrCount = BitConverter.ToUInt16(data, ext + 12);
                 if (Str(strings, nameIdx) == "manifest")
                 {
+                    string? package = null, versionName = null;
+                    long? versionCode = null;
                     for (var i = 0; i < attrCount; i++)
                     {
                         var a = ext + attrStart + i * attrSize;
-                        var attrName = Str(strings, BitConverter.ToInt32(data, a + 4));
-                        if (attrName != "package") continue;
+                        var nIdx = BitConverter.ToInt32(data, a + 4);
+                        var attrName = Str(strings, nIdx);
+                        var resId = nIdx >= 0 && nIdx < resIds.Length ? resIds[nIdx] : 0;
                         var raw = BitConverter.ToInt32(data, a + 8);
                         var dataType = data[a + 15];
                         var value = BitConverter.ToInt32(data, a + 16);
-                        var result = raw >= 0 ? Str(strings, raw) : dataType == TypeString ? Str(strings, value) : null;
-                        if (!string.IsNullOrWhiteSpace(result)) return result;
+                        var text = raw >= 0 ? Str(strings, raw) : dataType == TypeString ? Str(strings, value) : null;
+
+                        if (attrName == "package") package = text;
+                        else if (attrName == "versionCode" || resId == AttrVersionCode)
+                            versionCode = dataType is TypeIntDec or TypeIntHex ? (uint)value : long.TryParse(text, out var c) ? c : null;
+                        else if (attrName == "versionName" || resId == AttrVersionName)
+                            versionName = text;   // null si c'est une référence @string (non résolue)
                     }
-                    throw new InvalidDataException("Attribut 'package' introuvable dans le manifeste.");
+                    if (string.IsNullOrWhiteSpace(package))
+                        throw new InvalidDataException("Attribut 'package' introuvable dans le manifeste.");
+                    return new ApkInfo(package, versionName, versionCode);
                 }
             }
             pos += chunkSize;

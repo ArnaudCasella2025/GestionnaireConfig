@@ -136,6 +136,7 @@ public sealed class AppSettings : Observable
     private string _venueTargetFileName = "";
     private string _configRoot = "";
     private string _lastDeployedProfile = "";
+    private int _launchValidityMinutes = 15;
 
     /// <summary>Chemin de adb.exe (ou "adb" s'il est dans le PATH).</summary>
     public string AdbPath { get => _adbPath; set => Set(ref _adbPath, value ?? ""); }
@@ -170,6 +171,9 @@ public sealed class AppSettings : Observable
 
     public BuildVersion? FindDaemon(string? version) =>
         Daemons.FirstOrDefault(d => string.Equals(d.Version.Trim(), version?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Durée pendant laquelle Launch reste disponible après un Check réussi.</summary>
+    public int LaunchValidityMinutes { get => _launchValidityMinutes; set => Set(ref _launchValidityMinutes, Math.Clamp(value, 1, 24 * 60)); }
 
     /// <summary>Nom du dernier profil déployé avec succès (pour activer "Launch" au redémarrage).</summary>
     public string LastDeployedProfile { get => _lastDeployedProfile; set => Set(ref _lastDeployedProfile, value ?? ""); }

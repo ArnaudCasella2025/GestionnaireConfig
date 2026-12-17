@@ -44,6 +44,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Chemin de adb.exe"/>
                     <c:PathBox Grid.Column="1" Margin="0,4" Path="{Binding AdbPath}" Filter="adb.exe|adb.exe|Exécutables (*.exe)|*.exe"/>
@@ -61,6 +62,12 @@
                             <Run Text="Vide = dossier par défaut :"/> <Run Text="{Binding DataContext.DefaultProfilesFolder, ElementName=Win, Mode=OneWay}"/>
                             <LineBreak/><Run Text="Un dossier partagé (réseau / drive) permet de partager les profils entre plusieurs PC."/>
                         </TextBlock>
+                    </StackPanel>
+                    <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="Launch disponible (min)"/>
+                    <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal">
+                        <TextBox Width="60" Margin="0,4" Text="{Binding LaunchValidityMinutes, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   Text="Après un Check réussi, Launch reste actif pendant cette durée, puis un nouveau Check est nécessaire."/>
                     </StackPanel>
                 </Grid>
             </TabItem>

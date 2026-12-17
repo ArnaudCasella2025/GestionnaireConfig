@@ -115,7 +115,7 @@ public class CompatibilityCheckerTests
             TargetComponent = ComponentKind.Daemon, TargetOperator = VersionOperator.GreaterOrEqual, TargetVersion = "1.3"
         });
         var p = P("Space", "2.1", "3.0");
-        Assert.Contains("Daemon : aucune version sélectionnée", Assert.Single(CompatibilityChecker.Check(p, s)));
+        Assert.Empty(CompatibilityChecker.Check(p, s));   // daemon facultatif
         p.DaemonVersion = "1.2";
         Assert.Contains("Serveur 3.0 requiert Daemon ≥ 1.3", Assert.Single(CompatibilityChecker.Check(p, s)));
         p.DaemonVersion = "9.9";

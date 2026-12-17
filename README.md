@@ -62,10 +62,26 @@ et **Launch** ne s'active qu'après un « Tout déployer » réussi.
 Chaque étape s'affiche dans le **Journal** : vert = OK, rouge = erreur, orange = avertissement.
 Une étape en erreur n'arrête pas les suivantes (elles sont indépendantes).
 
+### Check
+Le bouton **Check** vérifie, sans rien modifier, que ce qui est en place correspond au profil :
+
+1. **Compatibilité des versions** (comme à l'étape de Deploy).
+2. **Venue** : le fichier local est identique (octet par octet) au fichier en ligne.
+3. **Configs** : chaque fichier du dossier en ligne est présent et identique en local ; pour `config.global.json`,
+   la comparaison tient compte du `PackageVersion` remplacé au déploiement. Fichiers en plus en local : avertissement.
+4. **Monitoring, Check-in, Serveur** : le dossier local correspond à la version du profil sur le drive
+   (même liste de fichiers, même taille et même date — le déploiement conserve la date d'origine). Les exécutables
+   Unity ne portent pas le numéro de version de l'app, d'où cette comparaison avec le drive.
+5. **Casques connectés** : la version du build et du daemon installés (lue sur le casque : versionName / versionCode)
+   est comparée à celle des APK du profil. Aucun casque branché : avertissement.
+
+Rouge = non conforme, orange = à regarder (n'empêche pas Launch).
+
 ### Launch
-Disponible une fois le profil déployé (au moins la partie PC sans erreur). Lance le **Serveur**, puis le
-**Monitoring** et le **Check-in** depuis leurs dossiers locaux avec le nom d'exécutable de la version choisie.
-Le dernier profil déployé est mémorisé : Launch reste disponible après redémarrage de l'utilitaire.
+Disponible uniquement après un **Check réussi** (aucune erreur), pendant une durée réglable dans les paramètres
+(onglet *Général*, 15 min par défaut). Ensuite, ou si le profil / les paramètres changent, ou après un Deploy,
+Launch se regrise et un nouveau Check est nécessaire. Lance le **Serveur**, puis le **Monitoring** et le **Check-in**
+depuis leurs dossiers locaux avec le nom d'exécutable de la version choisie.
 
 ## Paramètres
 

@@ -23,22 +23,27 @@ public sealed class TempDir : IDisposable
 /// <summary>Génère un AndroidManifest.xml binaire minimal (format AXML).</summary>
 public static class AxmlBuilder
 {
-    public static byte[] Manifest(string package, bool utf8 = false, bool typedOnly = false)
+    public static byte[] Manifest(string package, bool utf8 = false, bool typedOnly = false, int versionCode = 42, string? versionName = null)
     {
-        string[] strings = ["versionCode", "manifest", "package", package];
+        string[] strings = versionName is null
+            ? ["versionCode", "manifest", "package", package]
+            : ["versionCode", "manifest", "package", package, "versionName", versionName];
         var pool = StringPool(strings, utf8);
+        var attrCount = versionName is null ? 2 : 3;
 
         var el = new MemoryStream();
         var w = new BinaryWriter(el);
         // ResXMLTree_node
         w.Write((ushort)0x0102); w.Write((ushort)16); w.Write(0); w.Write(1); w.Write(-1);
         // ResXMLTree_attrExt
-        w.Write(-1); w.Write(1); w.Write((ushort)20); w.Write((ushort)20); w.Write((ushort)2);
+        w.Write(-1); w.Write(1); w.Write((ushort)20); w.Write((ushort)20); w.Write((ushort)attrCount);
         w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)0);
         // attribut 0 : versionCode (entier)
-        w.Write(-1); w.Write(0); w.Write(-1); w.Write((ushort)8); w.Write((byte)0); w.Write((byte)0x10); w.Write(42);
+        w.Write(-1); w.Write(0); w.Write(-1); w.Write((ushort)8); w.Write((byte)0); w.Write((byte)0x10); w.Write(versionCode);
         // attribut 1 : package (chaîne)
         w.Write(-1); w.Write(2); w.Write(typedOnly ? -1 : 3); w.Write((ushort)8); w.Write((byte)0); w.Write((byte)0x03); w.Write(3);
+        // attribut 2 : versionName (chaîne)
+        if (versionName is not null) { w.Write(-1); w.Write(4); w.Write(5); w.Write((ushort)8); w.Write((byte)0); w.Write((byte)0x03); w.Write(5); }
         var elBytes = el.ToArray();
         BitConverter.GetBytes(elBytes.Length).CopyTo(elBytes, 4);
 
@@ -78,10 +83,10 @@ public static class AxmlBuilder
         return o.ToArray();
     }
 
-    public static string WriteApk(string path, string package)
+    public static string WriteApk(string path, string package, int versionCode = 42, string? versionName = null)
     {
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
-        using (var s = zip.CreateEntry("AndroidManifest.xml").Open()) s.Write(Manifest(package));
+        using (var s = zip.CreateEntry("AndroidManifest.xml").Open()) s.Write(Manifest(package, versionCode: versionCode, versionName: versionName));
         using (var s = zip.CreateEntry("classes.dex").Open()) s.Write(new byte[] { 1, 2, 3 });
         return path;
     }
@@ -107,7 +112,7 @@ public sealed class FakeAdb : IAdbClient
     public bool FailInstall { get; set; }
 
     public Task<IReadOnlyList<AdbDevice>> GetDevicesAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<AdbDevice>>([]);
+        Task.FromResult<IReadOnlyList<AdbDevice>>(Devices);
     public Task<bool> IsPackageInstalledAsync(string serial, string package, CancellationToken ct = default) =>
         Task.FromResult(Installed.Contains(serial + "/" + package));
     public Task UninstallAsync(string serial, string package, CancellationToken ct = default)
@@ -130,6 +135,13 @@ public sealed class FakeAdb : IAdbClient
         Log.Add($"install {serial} {System.IO.Path.GetFileName(apkPath)}");
         return Task.CompletedTask;
     }
+
+    /// <summary>Versions installées : "serial/package" → version.</summary>
+    public Dictionary<string, InstalledApp> Versions { get; } = new();
+    public List<AdbDevice> Devices { get; } = new();
+
+    public Task<InstalledApp?> GetInstalledAppAsync(string serial, string package, CancellationToken ct = default) =>
+        Task.FromResult(Versions.TryGetValue(serial + "/" + package, out var v) ? v : null);
 
     public Task<string> ShellAsync(string serial, string command, CancellationToken ct = default)
     {

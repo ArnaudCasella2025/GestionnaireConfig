@@ -28,6 +28,51 @@ public sealed partial class MainViewModel : ObservableObject
         }
         _profileStore = new ProfileStore(_settingsStore.ResolveProfilesFolder(Settings));
         ReloadProfiles();
+
+        // Launch se regrise tout seul quand le Check a expiré
+        _launchTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _launchTimer.Tick += (_, _) => RefreshLaunchState();
+        _launchTimer.Start();
+    }
+
+    // ---- Check : Launch n'est disponible qu'après un Check réussi, pendant une durée limitée ----
+    private readonly System.Windows.Threading.DispatcherTimer _launchTimer;
+    private DateTime? _checkPassedUtc;
+    private string? _checkedSnapshot;   // profil + paramètres au moment du Check
+
+    private string Snapshot(Profile p) =>
+        System.Text.Json.JsonSerializer.Serialize(p, Json.Options) + System.Text.Json.JsonSerializer.Serialize(Settings, Json.Options);
+
+    private TimeSpan Validity => TimeSpan.FromMinutes(Math.Max(1, Settings.LaunchValidityMinutes));
+
+    private bool CheckIsValid =>
+        _checkPassedUtc is { } t && DateTime.UtcNow - t < Validity &&
+        Current is not null && _checkedSnapshot == Snapshot(Current);
+
+    private void InvalidateCheck()
+    {
+        _checkPassedUtc = null;
+        _checkedSnapshot = null;
+        RefreshLaunchState();
+    }
+
+    private void RefreshLaunchState()
+    {
+        LaunchCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(DeployedInfo));
+    }
+
+    /// <summary>Texte à côté des boutons : état du Check / temps restant pour Launch.</summary>
+    public string LaunchInfo
+    {
+        get
+        {
+            if (_checkPassedUtc is null) return "Check nécessaire avant Launch.";
+            if (Current is null || _checkedSnapshot != Snapshot(Current)) return "Profil ou paramètres modifiés depuis le Check : refaire un Check.";
+            var left = Validity - (DateTime.UtcNow - _checkPassedUtc.Value);
+            if (left <= TimeSpan.Zero) return "Check expiré : refaire un Check pour Launch.";
+            return $"Check OK — Launch disponible encore {Math.Ceiling(left.TotalMinutes):0} min.";
+        }
     }
 
     public AppSettings Settings { get; private set; }
@@ -53,7 +98,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProfile), nameof(WindowTitle))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(DuplicateCommand), nameof(DeleteCommand), nameof(ExportCommand),
-        nameof(DeployCommand), nameof(LaunchCommand), nameof(RevertCommand))]
+        nameof(DeployCommand), nameof(LaunchCommand), nameof(RevertCommand), nameof(CheckCommand))]
     private Profile? _current;
 
     [ObservableProperty] private string? _currentPath;
@@ -66,15 +111,14 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(DeployCommand), nameof(LaunchCommand), nameof(CancelCommand), nameof(NewCommand),
-        nameof(DeleteCommand), nameof(OpenSettingsCommand), nameof(ImportCommand))]
+        nameof(DeleteCommand), nameof(OpenSettingsCommand), nameof(ImportCommand), nameof(CheckCommand))]
     private bool _isBusy;
 
     public bool IsIdle => !IsBusy;
     public bool HasProfile => Current is not null;
     public string VersionLabel => AppInfo.Label;
     public string WindowTitle => $"Gestionnaire de configuration {AppInfo.Label}" + (Current is null ? "" : $" — {Current.Name}{(IsDirty ? " *" : "")}");
-    public string DeployedInfo => string.IsNullOrEmpty(Settings.LastDeployedProfile)
-        ? "Aucun profil déployé." : $"Dernier profil déployé : {Settings.LastDeployedProfile}";
+    public string DeployedInfo => LaunchInfo;
 
     // ---- Sélection dans la liste ----
     private ProfileEntry? _selectedEntry;
@@ -127,7 +171,7 @@ public sealed partial class MainViewModel : ObservableObject
             BuildVersions = BuildList(Current.Experience, null);
             Current.BuildVersion = BuildVersions.Contains(keep) ? keep : "";
         }
-        LaunchCommand.NotifyCanExecuteChanged();
+        RefreshLaunchState();
     }
 
     private void RefreshLists(Profile? p)
@@ -348,6 +392,7 @@ public sealed partial class MainViewModel : ObservableObject
         var processes = new RunningProcesses();
         var deploy = new DeployService(settings, new AdbClient(settings.AdbPath, settings.AdbInstallOptions), processes);
 
+        InvalidateCheck();   // ce qui est en place va changer : un nouveau Check sera nécessaire
         Steps.Clear();
         IsBusy = true;
         _cts = new CancellationTokenSource();
@@ -431,8 +476,8 @@ public sealed partial class MainViewModel : ObservableObject
             var title = all ? "Déploiement terminé" : $"{stage.Label()} : terminé";
             Steps.Add(errors == 0
                 ? DeployStep.Done(title, StepStatus.Success, all
-                    ? "Toutes les étapes se sont bien déroulées. Vous pouvez cliquer sur Launch."
-                    : "Étape réussie. (Launch n'est activé qu'après « Tout déployer ».)")
+                    ? "Toutes les étapes se sont bien déroulées. Cliquez sur Check pour vérifier puis activer Launch."
+                    : "Étape réussie.")
                 : DeployStep.Done(title, StepStatus.Error, $"{errors} étape(s) en erreur."));
 
             // Launch possible dès que la partie PC d'un déploiement complet est OK
@@ -452,8 +497,65 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    // ---- Check ----
+    [RelayCommand(CanExecute = nameof(CanDeploy))]
+    private async Task Check()
+    {
+        if (Current is null) return;
+        InvalidateCheck();
+        var profile = Json.Clone(Current);
+        var settings = Json.Clone(Settings);
+        var snapshot = Snapshot(Current);
+        var checker = new CheckService(settings, new AdbClient(settings.AdbPath, settings.AdbInstallOptions));
+
+        Steps.Clear();
+        IsBusy = true;
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        try
+        {
+            foreach (var step in checker.BuildLocalChecks(profile))
+            {
+                Steps.Add(step);
+                await step.RunAsync(ct);
+            }
+            var searching = DeployStep.Done("Check : casques", StepStatus.Running, "Recherche des casques connectés…");
+            Steps.Add(searching);
+            var headsetSteps = await checker.BuildHeadsetChecksAsync(profile, ct);
+            Steps.Remove(searching);
+            foreach (var step in headsetSteps)
+            {
+                Steps.Add(step);
+                if (step.Execute is not null) await step.RunAsync(ct);
+            }
+
+            var errors = Steps.Count(s => s.Status == StepStatus.Error);
+            var warnings = Steps.Count(s => s.Status == StepStatus.Warning);
+            if (errors == 0 && !ct.IsCancellationRequested)
+            {
+                _checkPassedUtc = DateTime.UtcNow;
+                _checkedSnapshot = snapshot;
+                Steps.Add(DeployStep.Done("Check réussi", StepStatus.Success,
+                    $"Launch disponible pendant {Settings.LaunchValidityMinutes} min" + (warnings > 0 ? $" ({warnings} avertissement(s) à regarder)." : ".")));
+            }
+            else
+                Steps.Add(DeployStep.Done("Check en échec", StepStatus.Error, $"{errors} contrôle(s) en erreur : Launch reste grisé."));
+        }
+        catch (OperationCanceledException)
+        {
+            Steps.Add(DeployStep.Done("Check", StepStatus.Error, "Annulé."));
+        }
+        finally
+        {
+            IsBusy = false;
+            _cts.Dispose();
+            _cts = null;
+            RefreshLaunchState();
+        }
+    }
+
     // ---- Launch ----
-    private bool CanLaunch() => HasProfile && !IsBusy && Current!.Name == Settings.LastDeployedProfile;
+    private bool CanLaunch() => HasProfile && !IsBusy && CheckIsValid;
 
     [RelayCommand(CanExecute = nameof(CanLaunch))]
     private async Task Launch()

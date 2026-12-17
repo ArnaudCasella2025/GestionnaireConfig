@@ -25,13 +25,9 @@ public static class CompatibilityChecker
         else if (settings.FindBuild(profile.Experience, profile.BuildVersion) is null)
             warnings.Add($"Build : la version {profile.BuildVersion} de {profile.Experience} n'existe pas dans les paramètres.");
 
-        if (!string.IsNullOrWhiteSpace(profile.DaemonVersion))
-        {
-            if (settings.FindDaemon(profile.DaemonVersion) is null)
-                warnings.Add($"Daemon : la version {profile.DaemonVersion} n'existe pas dans les paramètres.");
-        }
-        else if (settings.Daemons.Count > 0)
-            warnings.Add("Daemon : aucune version sélectionnée (le daemon ne sera pas installé).");
+        // Daemon facultatif : vide = pas de daemon
+        if (!string.IsNullOrWhiteSpace(profile.DaemonVersion) && settings.FindDaemon(profile.DaemonVersion) is null)
+            warnings.Add($"Daemon : la version {profile.DaemonVersion} n'existe pas dans les paramètres.");
 
         // 2. Règles de compatibilité : règles dont la condition est vraie, puis paliers
         var matching = settings.CompatibilityRules.Where(r => r.Enabled)

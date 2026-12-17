@@ -40,6 +40,7 @@ public static class SmokeTest
         public Task UninstallAsync(string s, string p, CancellationToken ct = default) => Task.CompletedTask;
         public Task InstallAsync(string s, string a, CancellationToken ct = default) => Task.CompletedTask;
         public Task<string> ShellAsync(string s, string c, CancellationToken ct = default) => Task.FromResult("");
+        public Task<InstalledApp?> GetInstalledAppAsync(string s, string p, CancellationToken ct = default) => Task.FromResult<InstalledApp?>(null);
     }
 
     public static int Run(string outputFolder)
@@ -113,6 +114,36 @@ public static class SmokeTest
                 stageCombo.SelectedIndex = 0; Pump();
             }
             Capture(main, Path.Combine(outputFolder, "01-main.png"));
+
+            // Boutons principaux : visibles, dans la fenêtre, sans chevauchement
+            {
+                var names = new[] { "▶  Deploy", "✔  Check", "🚀  Launch", "💾  Enregistrer", "Annuler les modifications" };
+                var mainButtons = FindAll<Button>(main).Where(b => b.IsVisible && b.Content is string c && names.Contains(c))
+                    .Select(b => (Name: (string)b.Content, Rect: new Rect(b.TranslatePoint(new Point(0, 0), main), new Size(b.ActualWidth, b.ActualHeight)))).ToList();
+                Check(mainButtons.Count == names.Length, $"boutons principaux trouvés ({string.Join(", ", mainButtons.Select(b => b.Name))})", errors);
+                var content = (FrameworkElement)main.Content;
+                foreach (var b in mainButtons)
+                    Check(b.Rect.Right <= content.ActualWidth + 1, $"bouton « {b.Name} » entièrement visible", errors);
+                for (var i = 0; i < mainButtons.Count; i++)
+                    for (var j = i + 1; j < mainButtons.Count; j++)
+                    {
+                        var inter = Rect.Intersect(mainButtons[i].Rect, mainButtons[j].Rect);
+                        Check(inter.IsEmpty || inter.Width < 1, $"« {mainButtons[i].Name} » et « {mainButtons[j].Name} » ne se chevauchent pas", errors);
+                    }
+            }
+
+            // Launch : grisé tant qu'aucun Check n'a réussi ; un Check en échec le laisse grisé
+            Check(!vm.LaunchCommand.CanExecute(null), "Launch grisé avant Check", errors);
+            Check(vm.DeployedInfo.Contains("Check nécessaire"), $"texte d'état Launch ({vm.DeployedInfo})", errors);
+            vm.CheckCommand.Execute(null);
+            var until = DateTime.UtcNow.AddSeconds(60);
+            do { Pump(); Thread.Sleep(100); } while (vm.IsBusy && DateTime.UtcNow < until);
+            Check(!vm.IsBusy, "le Check se termine", errors);
+            Check(vm.Steps.Any(st => st.Title == "Check en échec"), $"Check en échec attendu sur les données de démo ({string.Join(" | ", vm.Steps.Select(st => st.Title + ":" + st.Status))})", errors);
+            Check(vm.Steps.Any(st => st.Title.StartsWith("Check : Venue")) && vm.Steps.Any(st => st.Title.StartsWith("Check : casque")),
+                "le Check couvre Venue et casques", errors);
+            Check(!vm.LaunchCommand.CanExecute(null), "Launch toujours grisé après un Check en échec", errors);
+            Capture(main, Path.Combine(outputFolder, "01b-check.png"));
 
             // Changement d'expérience : la liste des builds suit
             vm.Current!.Experience = "Jungle";

@@ -85,6 +85,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <TextBlock Style="{StaticResource FieldLabel}" Text="Nom"/>
@@ -115,6 +116,11 @@
                             <TextBlock Grid.Row="6" Grid.Column="3" Style="{StaticResource FieldLabel}" Text="Daemon"/>
                             <ComboBox Grid.Row="6" Grid.Column="4" Margin="0,4" ItemsSource="{Binding DaemonVersions}" SelectedItem="{Binding Current.DaemonVersion}"
                                       ToolTip="Installé sur les casques après le build (vide = pas de daemon)"/>
+
+                            <StackPanel Grid.Row="7" Grid.ColumnSpan="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                <Button Content="💾  Enregistrer" Command="{Binding SaveCommand}"/>
+                                <Button Content="Annuler les modifications" Command="{Binding RevertCommand}" Margin="0"/>
+                            </StackPanel>
                         </Grid>
                     </Grid>
                 </GroupBox>
@@ -127,9 +133,8 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <ComboBox Grid.Column="0" Width="230" Margin="0,0,6,0" VerticalContentAlignment="Center" FontSize="14"
                               ItemsSource="{Binding DeployStages}" DisplayMemberPath="Value" SelectedValuePath="Key"
@@ -137,14 +142,15 @@
                               ToolTip="Étape exécutée par Deploy : tout, ou une seule étape pour tester"/>
                     <Button Grid.Column="1" Style="{StaticResource BigButton}" Background="{StaticResource Ok}"
                             Content="▶  Deploy" Command="{Binding DeployCommand}"/>
-                    <Button Grid.Column="2" Style="{StaticResource BigButton}" Background="{StaticResource Accent}"
+                    <Button Grid.Column="2" Style="{StaticResource BigButton}" Background="#7A5AA8"
+                            Content="✔  Check" Command="{Binding CheckCommand}"
+                            ToolTip="Vérifie compatibilités, Venue, Configs, versions installées sur le PC et sur les casques connectés. Si tout est conforme, Launch devient disponible."/>
+                    <Button Grid.Column="3" Style="{StaticResource BigButton}" Background="{StaticResource Accent}"
                             Content="🚀  Launch" Command="{Binding LaunchCommand}"
-                            ToolTip="Disponible une fois ce profil déployé (et enregistré)."/>
-                    <Button Grid.Column="3" Content="Annuler" Command="{Binding CancelCommand}"
+                            ToolTip="Disponible après un Check réussi, pendant la durée définie dans les paramètres."/>
+                    <Button Grid.Column="4" Content="Annuler" Command="{Binding CancelCommand}"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="4" Text="{Binding DeployedInfo}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeployedInfo}" VerticalAlignment="Center" Foreground="#555" Margin="8,0"/>
-                    <Button Grid.Column="6" Content="Annuler les modifications" Command="{Binding RevertCommand}" Margin="0" VerticalAlignment="Center"/>
-                    <Button Grid.Column="5" Content="💾  Enregistrer" Command="{Binding SaveCommand}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="5" Text="{Binding DeployedInfo}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeployedInfo}" VerticalAlignment="Center" Foreground="#555" Margin="8,0"/>
                 </Grid>
 
                 <!-- Journal -->

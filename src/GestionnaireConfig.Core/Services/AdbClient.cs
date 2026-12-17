@@ -21,6 +21,13 @@ public interface IAdbClient
     Task InstallAsync(string serial, string apkPath, CancellationToken ct = default);
     /// <summary>« adb shell &lt;command&gt; » ; lève une exception si la commande échoue.</summary>
     Task<string> ShellAsync(string serial, string command, CancellationToken ct = default);
+    /// <summary>Version installée d'une app sur le casque (null = app absente).</summary>
+    Task<InstalledApp?> GetInstalledAppAsync(string serial, string package, CancellationToken ct = default);
+}
+
+public sealed record InstalledApp(string? VersionName, long? VersionCode)
+{
+    public string Label => $"{VersionName ?? "?"}{(VersionCode is null ? "" : $" (code {VersionCode})")}";
 }
 
 public sealed class AdbClient : IAdbClient
@@ -102,4 +109,20 @@ public sealed class AdbClient : IAdbClient
         output.Contains("Unknown command", StringComparison.OrdinalIgnoreCase) ||
         output.Contains("not found", StringComparison.OrdinalIgnoreCase) ||
         output.Contains("Permission denied", StringComparison.OrdinalIgnoreCase);
+
+    public async Task<InstalledApp?> GetInstalledAppAsync(string serial, string package, CancellationToken ct = default)
+    {
+        if (!await IsPackageInstalledAsync(serial, package, ct)) return null;
+        var r = await Run(TimeSpan.FromSeconds(30), ct, "-s", serial, "shell", "dumpsys", "package", package);
+        if (r.ExitCode != 0) throw new InvalidOperationException($"Impossible de lire la version sur le casque : {r.Output}");
+        return ParseDumpsysVersion(r.StdOut);
+    }
+
+    /// <summary>Extrait versionName / versionCode de « dumpsys package » (première occurrence = version installée).</summary>
+    public static InstalledApp ParseDumpsysVersion(string output)
+    {
+        var name = System.Text.RegularExpressions.Regex.Match(output, @"versionName=(\S+)");
+        var code = System.Text.RegularExpressions.Regex.Match(output, @"versionCode=(\d+)");
+        return new InstalledApp(name.Success ? name.Groups[1].Value : null, code.Success ? long.Parse(code.Groups[1].Value) : null);
+    }
 }
