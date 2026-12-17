@@ -82,6 +82,9 @@ Disponible uniquement après un **Check réussi** (aucune erreur), pendant une d
 (onglet *Général*, 15 min par défaut). Ensuite, ou si le profil / les paramètres changent, ou après un Deploy,
 Launch se regrise et un nouveau Check est nécessaire. Lance le **Serveur**, puis le **Monitoring** et le **Check-in**
 depuis leurs dossiers locaux avec le nom d'exécutable de la version choisie.
+Si le profil a un daemon, celui-ci est ensuite **démarré sur chaque casque branché** (commande réglable dans
+l'onglet *Daemon* des paramètres ; par défaut `monkey -p {package} -c android.intent.category.LAUNCHER 1`,
+comme un appui sur l'icône de l'app).
 
 ## Paramètres
 

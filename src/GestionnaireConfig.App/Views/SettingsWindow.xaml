@@ -219,6 +219,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*" MinHeight="120"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <TextBlock Style="{StaticResource Hint}"
                                Text="Versions du daemon, installé sur les casques après le build de l'expérience (mise à jour sur place, sans désinstallation préalable). « … » choisit le fichier .apk ; le Package est lu automatiquement ou avec « Lire »."/>
@@ -293,6 +294,12 @@
                         <Button Content="Supprimer" Command="{Binding DataContext.RemoveDaemonRightCommand, ElementName=Win}"/>
                         <Button Content="Rétablir les commandes d'origine" Command="{Binding DataContext.ResetDaemonRightsCommand, ElementName=Win}"/>
                     </StackPanel>
+                    <DockPanel Grid.Row="6" Margin="0,14,0,0">
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource FieldLabel}" Text="Lancement (Launch)"/>
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                   Text="Commande « adb shell » exécutée sur chaque casque branché au moment du Launch ; {package} est remplacé par le package du daemon. Par défaut : ouvre l'app comme depuis son icône."/>
+                        <TextBox Margin="0,4" FontFamily="Consolas" Text="{Binding DaemonLaunchCommand, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
                 </Grid>
             </TabItem>
 

@@ -108,7 +108,8 @@ public sealed class AdbClient : IAdbClient
         output.Contains("Failure", StringComparison.Ordinal) ||
         output.Contains("Unknown command", StringComparison.OrdinalIgnoreCase) ||
         output.Contains("not found", StringComparison.OrdinalIgnoreCase) ||
-        output.Contains("Permission denied", StringComparison.OrdinalIgnoreCase);
+        output.Contains("Permission denied", StringComparison.OrdinalIgnoreCase) ||
+        output.Contains("monkey aborted", StringComparison.OrdinalIgnoreCase);
 
     public async Task<InstalledApp?> GetInstalledAppAsync(string serial, string package, CancellationToken ct = default)
     {

@@ -474,4 +474,35 @@ public class DeployServiceTests
         Assert.False(await step.RunAsync(default));
         Assert.Contains("introuvable", step.Message);
     }
+
+    [Fact]
+    public async Task Launch_StartsDaemon_OnReadyHeadsetsOnly()
+    {
+        using var e = new Env();
+        e.P.DaemonVersion = "1.2";
+        e.Adb.Devices.Add(new AdbDevice("A", "device", "Pico 4", ""));
+        e.Adb.Devices.Add(new AdbDevice("B", "unauthorized", "", ""));
+        var steps = await new LaunchService(e.S, new FakeLauncher()).BuildDaemonLaunchStepsAsync(e.P, e.Adb);
+        var step = Assert.Single(steps);
+        Assert.True(await step.RunAsync(default), step.Message);
+        Assert.Equal(["shell A monkey -p com.LucidRealities.Daemon -c android.intent.category.LAUNCHER 1"], e.Adb.Log);
+    }
+
+    [Fact]
+    public async Task Launch_Daemon_CustomCommand_NoHeadset_NoDaemon()
+    {
+        using var e = new Env();
+        var launch = new LaunchService(e.S, new FakeLauncher());
+        Assert.Empty(await launch.BuildDaemonLaunchStepsAsync(e.P, e.Adb));          // pas de daemon dans le profil
+
+        e.P.DaemonVersion = "1.2";
+        Assert.Equal(StepStatus.Warning, Assert.Single(await launch.BuildDaemonLaunchStepsAsync(e.P, e.Adb)).Status);   // aucun casque
+
+        e.Adb.Devices.Add(new AdbDevice("A", "device", "", ""));
+        e.S.DaemonLaunchCommand = "adb shell am start-foreground-service {package}/.DaemonService";
+        e.Adb.ShellFailures["am start"] = "Error: Not found; no service started.";
+        var step = Assert.Single(await launch.BuildDaemonLaunchStepsAsync(e.P, e.Adb));
+        Assert.False(await step.RunAsync(default));
+        Assert.Contains("am start-foreground-service com.LucidRealities.Daemon/.DaemonService", step.Message);
+    }
 }

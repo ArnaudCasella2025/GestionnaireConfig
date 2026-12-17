@@ -137,6 +137,9 @@ public sealed class AppSettings : Observable
     private string _configRoot = "";
     private string _lastDeployedProfile = "";
     private int _launchValidityMinutes = 15;
+    private string _daemonLaunchCommand = DefaultDaemonLaunchCommand;
+
+    public const string DefaultDaemonLaunchCommand = "monkey -p {package} -c android.intent.category.LAUNCHER 1";
 
     /// <summary>Chemin de adb.exe (ou "adb" s'il est dans le PATH).</summary>
     public string AdbPath { get => _adbPath; set => Set(ref _adbPath, value ?? ""); }
@@ -168,6 +171,9 @@ public sealed class AppSettings : Observable
     public ObservableCollection<BuildVersion> Daemons { get; set; } = new();
     /// <summary>Droits accordés au daemon sur chaque casque, après son installation.</summary>
     public ObservableCollection<DaemonCommand> DaemonCommands { get; set; } = new(DaemonCommand.Defaults());
+
+    /// <summary>Commande « adb shell » qui démarre le daemon sur un casque au Launch ({package} = package lu dans l'APK).</summary>
+    public string DaemonLaunchCommand { get => _daemonLaunchCommand; set => Set(ref _daemonLaunchCommand, value ?? ""); }
 
     public BuildVersion? FindDaemon(string? version) =>
         Daemons.FirstOrDefault(d => string.Equals(d.Version.Trim(), version?.Trim(), StringComparison.OrdinalIgnoreCase));

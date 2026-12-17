@@ -566,10 +566,18 @@ public sealed partial class MainViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            foreach (var step in launcher.BuildLaunchSteps(Current))
+            var profile = Json.Clone(Current);
+            foreach (var step in launcher.BuildLaunchSteps(profile))
             {
                 Steps.Add(step);
                 await step.RunAsync(CancellationToken.None);
+            }
+            // Daemon sur les casques branchés
+            var adb = new AdbClient(Settings.AdbPath, Settings.AdbInstallOptions);
+            foreach (var step in await launcher.BuildDaemonLaunchStepsAsync(profile, adb))
+            {
+                Steps.Add(step);
+                if (step.Execute is not null) await step.RunAsync(CancellationToken.None);
             }
         }
         finally { IsBusy = false; }
