@@ -56,14 +56,14 @@ public static class TutorialCaptures
             var profiles = new ProfileStore(store.ResolveProfilesFolder(settings));
             var profile = new Profile
             {
-                Name = "Salle principale", Experience = "Odyssée", Device = DeviceType.PICO,
+                Name = "Darwin-Testv0.8.28", Experience = "Darwin", Device = DeviceType.PICO,
                 VenueSourceFile = @"G:\Drive partagés\Studio\Configs\Venue\RoomSetup.json",
-                ConfigSourceFolder = @"G:\Drive partagés\Studio\Configs\Experiences\Odyssée",
+                ConfigSourceFolder = @"G:\Drive partagés\Studio\Configs\Experiences\Darwin",
                 MonitoringVersion = "2.0.4", CheckInVersion = "2.0.4", ServerVersion = "0.4.0", BuildVersion = "0.8.28", DaemonVersion = "0.4.0"
             };
             profiles.Save(profile);
-            profiles.Save(new Profile { Name = "Salle 2 (HTC)", Experience = "Jungle", Device = DeviceType.HTC });
-            profiles.Save(new Profile { Name = "Test PICO", Experience = "Odyssée", Device = DeviceType.PICO });
+            profiles.Save(new Profile { Name = "Darwin-Demo", Experience = "Darwin", Device = DeviceType.HTC });
+            profiles.Save(new Profile { Name = "Monet", Experience = "Monet", Device = DeviceType.PICO });
 
             var main = new MainWindow();
             Application.Current.MainWindow = main;
@@ -92,7 +92,7 @@ public static class TutorialCaptures
             vm.Steps.Clear();
             vm.Steps.Add(DeployStep.Done("Vérification des compatibilités", StepStatus.Success, "Aucune incompatibilité détectée."));
             vm.Steps.Add(DeployStep.Done("Venue (PICO)", StepStatus.Success, @"Copié vers C:\Users\studio\AppData\LocalLow\Studio\Server\Venue\RoomSetup.json"));
-            vm.Steps.Add(DeployStep.Done("Configs", StepStatus.Success, @"5 fichier(s) copié(s) vers C:\Users\studio\AppData\LocalLow\Studio\Server\Experiences\Odyssée — PackageVersion = 0.8.28"));
+            vm.Steps.Add(DeployStep.Done("Configs", StepStatus.Success, @"5 fichier(s) copié(s) vers C:\Users\studio\AppData\LocalLow\Studio\Server\Experiences\Darwin — PackageVersion = 0.8.28"));
             vm.Steps.Add(DeployStep.Done("Monitoring", StepStatus.Success, @"Version 2.0.4 : 191 fichier(s) copié(s) vers C:\Users\studio\Documents\Monitoring"));
             vm.Steps.Add(new DeployStep("Check-in") { Status = StepStatus.Running, Message = "Copie 45 % — 86/191 fichier(s), 210 / 466 Mo — UnityPlayer.dll" });
             Pump();
@@ -110,11 +110,11 @@ public static class TutorialCaptures
             vm.Steps.RemoveAt(vm.Steps.Count - 1);
             vm.Steps.Add(DeployStep.Done("Check-in", StepStatus.Success, @"Version 2.0.4 : 188 fichier(s) copié(s) vers C:\Users\studio\Documents\CheckIn"));
             vm.Steps.Add(DeployStep.Done("Serveur", StepStatus.Success, @"Version 0.4.0 : 203 fichier(s) copié(s) vers C:\Users\studio\Documents\Serveur"));
-            vm.Steps.Add(DeployStep.Done("Lecture du package APK", StepStatus.Success, "com.Studio.Odyssee  (Odyssee_0.8.28.apk)"));
+            vm.Steps.Add(DeployStep.Done("Lecture du package APK", StepStatus.Success, "com.Studio.Darwin  (Darwin_0.8.28.apk)"));
             foreach (var h in new[] { "Pico 4 Ultra [PA7L10MGF2080123A]", "Pico 4 Ultra [PA7L10MGF2080456B]" })
             {
-                vm.Steps.Add(DeployStep.Done($"Casque {h} : désinstallation", StepStatus.Success, "com.Studio.Odyssee désinstallé."));
-                vm.Steps.Add(DeployStep.Done($"Casque {h} : installation", StepStatus.Success, "Odyssee_0.8.28.apk installé."));
+                vm.Steps.Add(DeployStep.Done($"Casque {h} : désinstallation", StepStatus.Success, "com.Studio.Darwin désinstallé."));
+                vm.Steps.Add(DeployStep.Done($"Casque {h} : installation", StepStatus.Success, "Darwin_0.8.28.apk installé."));
             }
             vm.Steps.Add(DeployStep.Done("Daemon : lecture du package", StepStatus.Success, "com.LucidRealities.Daemon  (Daemon_0.4.0.apk)"));
             foreach (var h in new[] { "Pico 4 Ultra [PA7L10MGF2080123A]", "Pico 4 Ultra [PA7L10MGF2080456B]" })
@@ -130,12 +130,12 @@ public static class TutorialCaptures
             vm.Steps.Clear();
             vm.Steps.Add(DeployStep.Done("Check : compatibilité des versions", StepStatus.Success, "Aucune incompatibilité."));
             vm.Steps.Add(DeployStep.Done("Check : Venue (PICO)", StepStatus.Success, @"Identique : C:\Users\studio\AppData\LocalLow\Studio\Server\Venue\RoomSetup.json"));
-            vm.Steps.Add(DeployStep.Done("Check : Configs", StepStatus.Error, @"1 différent(s) : Gameplay.json (C:\Users\studio\AppData\LocalLow\Studio\Server\Experiences\Odyssée)"));
+            vm.Steps.Add(DeployStep.Done("Check : Configs", StepStatus.Error, @"1 différent(s) : Gameplay.json (C:\Users\studio\AppData\LocalLow\Studio\Server\Experiences\Darwin)"));
             vm.Steps.Add(DeployStep.Done("Check : Monitoring", StepStatus.Success, "Version 2.0.4 en place (191 fichier(s) conformes)"));
             vm.Steps.Add(DeployStep.Done("Check : Check-in", StepStatus.Success, "Version 2.0.4 en place (188 fichier(s) conformes)"));
             vm.Steps.Add(DeployStep.Done("Check : Serveur", StepStatus.Success, "Version 0.4.0 en place (203 fichier(s) conformes)"));
-            vm.Steps.Add(DeployStep.Done("Check : casque Pico 4 Ultra [PA7L10MGF2080123A] — build Odyssée 0.8.28", StepStatus.Success, "0.8.28 (code 128) conforme (com.Studio.Odyssee)."));
-            vm.Steps.Add(DeployStep.Done("Check : casque Pico 4 Ultra [PA7L10MGF2080456B] — build Odyssée 0.8.28", StepStatus.Error, "Installé : 0.8.27 (code 127) — attendu : 0.8.28 (code 128) (com.Studio.Odyssee)."));
+            vm.Steps.Add(DeployStep.Done("Check : casque Pico 4 Ultra [PA7L10MGF2080123A] — build Darwin 0.8.28", StepStatus.Success, "0.8.28 (code 128) conforme (com.Studio.Darwin)."));
+            vm.Steps.Add(DeployStep.Done("Check : casque Pico 4 Ultra [PA7L10MGF2080456B] — build Darwin 0.8.28", StepStatus.Error, "Installé : 0.8.27 (code 127) — attendu : 0.8.28 (code 128) (com.Studio.Darwin)."));
             vm.Steps.Add(DeployStep.Done("Check : casque FA4BM3N00012", StepStatus.Warning, "Non autorisé (accepter le débogage USB dans le casque) : non vérifié."));
             vm.Steps.Add(DeployStep.Done("Check en échec", StepStatus.Error, "2 contrôle(s) en erreur : Launch reste grisé."));
             Pump();
@@ -145,13 +145,13 @@ public static class TutorialCaptures
             vm.Steps.Clear();
             vm.Steps.Add(DeployStep.Done("Check : compatibilité des versions", StepStatus.Success, "Aucune incompatibilité."));
             vm.Steps.Add(DeployStep.Done("Check : Venue (PICO)", StepStatus.Success, @"Identique : C:\Users\studio\AppData\LocalLow\Studio\Server\Venue\RoomSetup.json"));
-            vm.Steps.Add(DeployStep.Done("Check : Configs", StepStatus.Success, @"5 fichier(s) identique(s) (C:\Users\studio\AppData\LocalLow\Studio\Server\Experiences\Odyssée)"));
+            vm.Steps.Add(DeployStep.Done("Check : Configs", StepStatus.Success, @"5 fichier(s) identique(s) (C:\Users\studio\AppData\LocalLow\Studio\Server\Experiences\Darwin)"));
             vm.Steps.Add(DeployStep.Done("Check : Monitoring", StepStatus.Success, "Version 2.0.4 en place (191 fichier(s) conformes)"));
             vm.Steps.Add(DeployStep.Done("Check : Check-in", StepStatus.Success, "Version 2.0.4 en place (188 fichier(s) conformes)"));
             vm.Steps.Add(DeployStep.Done("Check : Serveur", StepStatus.Success, "Version 0.4.0 en place (203 fichier(s) conformes)"));
             foreach (var h in new[] { "PA7L10MGF2080123A", "PA7L10MGF2080456B" })
             {
-                vm.Steps.Add(DeployStep.Done($"Check : casque Pico 4 Ultra [{h}] — build Odyssée 0.8.28", StepStatus.Success, "0.8.28 (code 128) conforme (com.Studio.Odyssee)."));
+                vm.Steps.Add(DeployStep.Done($"Check : casque Pico 4 Ultra [{h}] — build Darwin 0.8.28", StepStatus.Success, "0.8.28 (code 128) conforme (com.Studio.Darwin)."));
                 vm.Steps.Add(DeployStep.Done($"Check : casque Pico 4 Ultra [{h}] — daemon 0.4.0", StepStatus.Success, "0.4.0 (code 40) conforme (com.LucidRealities.Daemon)."));
             }
             vm.Steps.Add(DeployStep.Done("Check réussi", StepStatus.Success, "Launch disponible pendant 15 min."));
@@ -205,8 +205,8 @@ public static class TutorialCaptures
             VenueTargetPico = @"C:\Users\studio\AppData\LocalLow\Studio\Server\Venue",
             ConfigRoot = @"C:\Users\studio\AppData\LocalLow\Studio\Server\Experiences"
         };
-        s.Experiences.Add(new ExperienceDefinition { Name = "Odyssée" });
-        s.Experiences.Add(new ExperienceDefinition { Name = "Jungle" });
+        s.Experiences.Add(new ExperienceDefinition { Name = "Darwin" });
+        s.Experiences.Add(new ExperienceDefinition { Name = "Monet" });
         void App(ComponentSettings c, string folder, string name, string exe, params string[] versions)
         {
             c.TargetFolder = $@"C:\Users\studio\Documents\{folder}";
@@ -216,8 +216,8 @@ public static class TutorialCaptures
         App(s.CheckIn, "CheckIn", "CheckIn", "CheckIn.exe", "2.0.3", "2.0.4");
         App(s.Server, "Serveur", "Serveur", "Server.exe", "0.4.0-dev1", "0.4.0-rc1", "0.4.0");
         foreach (var v in new[] { "0.8.27", "0.8.28" })
-            s.Builds.Add(new BuildVersion { Experience = "Odyssée", Version = v, DriveFolder = $@"{drive}\Odyssee", ApkName = $"Odyssee_{v}.apk", PackageOverride = "com.Studio.Odyssee" });
-        s.Builds.Add(new BuildVersion { Experience = "Jungle", Version = "1.2", DriveFolder = $@"{drive}\Jungle", ApkName = "Jungle_1.2.apk", PackageOverride = "com.Studio.Jungle" });
+            s.Builds.Add(new BuildVersion { Experience = "Darwin", Version = v, DriveFolder = $@"{drive}\Darwin", ApkName = $"Darwin_{v}.apk", PackageOverride = "com.Studio.Darwin" });
+        s.Builds.Add(new BuildVersion { Experience = "Monet", Version = "1.2", DriveFolder = $@"{drive}\Monet", ApkName = "Monet_1.2.apk", PackageOverride = "com.Studio.Monet" });
         foreach (var v in new[] { "0.3.2", "0.4.0" })
             s.Daemons.Add(new BuildVersion { Version = v, DriveFolder = $@"{drive}\Daemon", ApkName = $"Daemon_{v}.apk", PackageOverride = "com.LucidRealities.Daemon" });
         s.CompatibilityRules.Add(new CompatibilityRule
@@ -232,7 +232,7 @@ public static class TutorialCaptures
         });
         s.CompatibilityRules.Add(new CompatibilityRule
         {
-            SourceComponent = ComponentKind.Build, SourceExperience = "Odyssée", SourceOperator = VersionOperator.GreaterOrEqual, SourceVersion = "0.8.28",
+            SourceComponent = ComponentKind.Build, SourceExperience = "Darwin", SourceOperator = VersionOperator.GreaterOrEqual, SourceVersion = "0.8.28",
             TargetComponent = ComponentKind.Daemon, TargetOperator = VersionOperator.GreaterOrEqual, TargetVersion = "0.4.0"
         });
         return s;

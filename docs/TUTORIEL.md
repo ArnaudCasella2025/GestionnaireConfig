@@ -1,6 +1,6 @@
 # Tutoriel — Gestionnaire de configuration
 
-> Les captures utilisent des **données de démonstration** (profil « Salle principale », expérience « Odyssée »,
+> Les captures utilisent des **données de démonstration** (profils « Darwin-Demo », « Darwin-Testv0.8.28 », « Monet », expérience « Darwin »,
 > chemins `G:\Drive partagés\Studio\…`). Remplacez-les par vos propres dossiers.
 
 Sommaire :
@@ -102,7 +102,7 @@ Chaque règle se lit : **SI** [composant] [opérateur] [version] **ALORS** [comp
 Exemples ci-dessus :
 - SI Serveur ≥ 0.4.0-dev1 ALORS Monitoring = 2.0.3 ;
 - SI Serveur ≥ 0.4.0 ALORS Monitoring = 2.0.4 (pour un serveur 0.4.0, seul ce palier, le plus haut, s'applique) ;
-- SI Build Odyssée ≥ 0.8.28 ALORS Daemon ≥ 0.4.0.
+- SI Build Darwin ≥ 0.8.28 ALORS Daemon ≥ 0.4.0.
 
 Ordre des versions : `0.3.9 < 0.3.10 < 0.4.0-dev1 < 0.4.0-rc1 < 0.4.0 < 0.4.0f1 < 0.4.1`
 (dev < alpha < beta < rc < release < f = fix).
