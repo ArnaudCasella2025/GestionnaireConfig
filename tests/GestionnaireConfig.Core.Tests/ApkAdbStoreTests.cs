@@ -58,6 +58,16 @@ public class AdbClientTests
     }
 
     [Fact]
+    public async Task AdbPath_ExpandsEnvironmentVariables_AndStripsQuotes()
+    {
+        Environment.SetEnvironmentVariable("GC_TEST_SDK", "/opt/sdk");
+        var runner = new FakeRunner { Handler = _ => new ProcessResult(0, "List of devices attached\n", "") };
+        var adb = new AdbClient("  \"%GC_TEST_SDK%/platform-tools/adb.exe\" ", "", runner);
+        await adb.GetDevicesAsync();
+        Assert.Equal("/opt/sdk/platform-tools/adb.exe", runner.FileNames[0]);
+    }
+
+    [Fact]
     public async Task Install_PassesOptions_AndDetectsFailure()
     {
         var runner = new FakeRunner { Handler = _ => new ProcessResult(0, "Performing Streamed Install\nSuccess", "") };

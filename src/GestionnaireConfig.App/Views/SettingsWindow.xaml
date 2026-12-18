@@ -51,7 +51,7 @@
                     <Button Grid.Column="2" Content="Tester" Margin="6,4,0,4"
                             Command="{Binding DataContext.TestAdbCommand, ElementName=Win}"/>
                     <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Hint}"
-                               Text="« adb » seul si adb est dans le PATH. Sinon, chemin complet (ex. C:\platform-tools\adb.exe)."/>
+                               Text="« adb » seul si adb est dans le PATH. Sinon, chemin complet (ex. %LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe)."/>
                     <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Options « adb install »"/>
                     <TextBox Grid.Row="2" Grid.Column="1" Margin="0,4" Text="{Binding AdbInstallOptions, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="-r : réinstaller, -g : accorder toutes les permissions"/>

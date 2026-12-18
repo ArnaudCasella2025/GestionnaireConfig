@@ -95,11 +95,13 @@ public static class AxmlBuilder
 public sealed class FakeRunner : IProcessRunner
 {
     public List<string[]> Calls { get; } = new();
+    public List<string> FileNames { get; } = new();
     public Func<string[], ProcessResult> Handler { get; set; } = _ => new ProcessResult(0, "", "");
 
     public Task<ProcessResult> RunAsync(string fileName, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct = default)
     {
         var a = args.ToArray();
+        FileNames.Add(fileName);
         Calls.Add(a);
         return Task.FromResult(Handler(a));
     }

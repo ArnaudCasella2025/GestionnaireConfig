@@ -200,7 +200,8 @@ public static class TutorialCaptures
         const string drive = @"G:\Drive partagés\Studio\Builds";
         var s = new AppSettings
         {
-            AdbPath = @"C:\platform-tools\adb.exe",
+            AdbPath = @"C:\Users\studio\AppData\Local\Android\Sdk\platform-tools\adb.exe",
+            LaunchValidityMinutes = 5,
             VenueTargetHtc = @"C:\Users\studio\AppData\LocalLow\Studio\Server\Venue",
             VenueTargetPico = @"C:\Users\studio\AppData\LocalLow\Studio\Server\Venue",
             ConfigRoot = @"C:\Users\studio\AppData\LocalLow\Studio\Server\Experiences"

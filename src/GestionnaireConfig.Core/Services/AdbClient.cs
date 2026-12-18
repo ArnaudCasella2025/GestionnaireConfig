@@ -38,7 +38,7 @@ public sealed class AdbClient : IAdbClient
 
     public AdbClient(string adbPath, string installOptions, IProcessRunner? runner = null)
     {
-        _adb = string.IsNullOrWhiteSpace(adbPath) ? "adb" : adbPath.Trim();
+        _adb = string.IsNullOrWhiteSpace(adbPath) ? "adb" : Environment.ExpandEnvironmentVariables(adbPath.Trim().Trim('"'));
         _installOptions = (installOptions ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         _runner = runner ?? new ProcessRunner();
     }
