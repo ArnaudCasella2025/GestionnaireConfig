@@ -1,7 +1,7 @@
 # Tutoriel — Gestionnaire de configuration
 
-> Les captures utilisent des **données de démonstration** (profil « Salle principale », expérience « Odyssée »,
-> chemins `G:\Drive partagés\Studio\…`). Remplacez-les par vos propres dossiers.
+> Avec la multiplication des projet et des fonctionnalités, le dispositif UCA se complexifie. Afin de simplifier l'utilisation et de réduire les erreurs, le Gestionnaire de Configuration permet de créer des profils de lancement d'expérience avec un ensemble d'outils adaptés associé.
+> L'objectif de l'outil est de pouvoir vérifier les configurations, installer les outils si nécessaire et lancer les modules nécessaires à une expérience (serveurs, monitoring, daemon etc...)
 
 Sommaire :
 1. [Installation et premier lancement](#1-installation-et-premier-lancement)
@@ -18,11 +18,12 @@ Sommaire :
 ## 1. Installation et premier lancement
 
 1. Télécharger `GestionnaireConfig.exe` depuis la page
-   [Releases](https://github.com/ArnaudCasella2025/GestionnaireConfig/releases/latest) (section *Assets*).
-2. Le copier où vous voulez (ex. `C:\Outils\`) et le lancer : aucune installation n'est nécessaire.
-   Si Windows (SmartScreen / Smart App Control) bloque l'exe, faire *clic droit → Propriétés → Débloquer*.
+   [Releases](https://github.com/ArnaudCasella2025/GestionnaireConfig/releases/latest) (section *Assets*). 
+   Note : Pour le moment c'est un repo perso, donc l'adresse en susceptible de changer quand on refera la review/cleaning/recode complet/redesign du produit au propre dans un environnement Lucid.
+2. Lancer.
+   Si Windows (SmartScreen / Smart App Control) bloque l'exe, faire Paramètres → Confidentialité et sécurité → Sécurité Windows → Contrôle d'applications et du navigateur → Paramètres du Contrôle intelligent des applications → Désactivé.
 3. Pour les casques, installer **ADB** (Android platform-tools) et brancher les casques en USB avec le
-   débogage USB autorisé.
+   débogage USB autorisé (à confirmer je suis pas sûr).
 
 ![Écran principal](tutoriel/01-ecran-principal.png)
 
@@ -44,11 +45,11 @@ d'un PC à l'autre.
 ### Général
 ![Paramètres — Général](tutoriel/10-parametres-general.png)
 
-- **Chemin de adb.exe** : chemin complet (ex. `C:\platform-tools\adb.exe`), puis **Tester**.
+- **Chemin de adb.exe** : chemin complet (ex. `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`), puis **Tester**.
 - **Options « adb install »** : `-r -g` par défaut (réinstallation + permissions accordées).
 - **Dossier des profils** : vide = dossier par défaut. Un dossier partagé (drive / réseau) permet
   d'utiliser les mêmes profils sur plusieurs PC.
-- **Launch disponible (min)** : durée pendant laquelle **Launch** reste actif après un Check réussi.
+- **Launch disponible (min)** : durée pendant laquelle **Launch** reste actif après un Check réussi. Durée conseillée 5 min.
 
 ### Venue
 ![Paramètres — Venue](tutoriel/11-parametres-venue.png)
@@ -59,7 +60,7 @@ profil y est copié selon le *Device* du profil.
 ### Expériences
 ![Paramètres — Expériences](tutoriel/12-parametres-experiences.png)
 
-La liste des expériences proposées dans le profil.
+La liste des expériences proposées dans le profil. A entrer à la main pour avoir l'ensemble des experiences prises en charge. Attention : le nom de l'expérience doit être le même que celui dans le dossier Config (il va l'utiliser pour reconstituer l'URL).
 
 ### Configs
 ![Paramètres — Configs](tutoriel/13-parametres-configs.png)
@@ -104,7 +105,7 @@ Exemples ci-dessus :
 - SI Serveur ≥ 0.4.0 ALORS Monitoring = 2.0.4 (pour un serveur 0.4.0, seul ce palier, le plus haut, s'applique) ;
 - SI Build Odyssée ≥ 0.8.28 ALORS Daemon ≥ 0.4.0.
 
-Ordre des versions : `0.3.9 < 0.3.10 < 0.4.0-dev1 < 0.4.0-rc1 < 0.4.0 < 0.4.0f1 < 0.4.1`
+Ordre des versions reconnues par le logiciel : `0.3.9 < 0.3.10 < 0.4.0-dev1 < 0.4.0-rc1 < 0.4.0 < 0.4.0f1 < 0.4.1`
 (dev < alpha < beta < rc < release < f = fix).
 
 ---
